@@ -1,0 +1,25 @@
+id: P-0002
+target: ops/DIRECTIVES.md
+status: applied
+proposed_by: main
+created: '2026-12-15T23:58:25Z'
+reason: 'ujednolicenie: push/PR wymaga zgody, nie jest zakazane'
+base_sha256: a6beb41d63b7ece66a7565a0944e02541b5deda61b4d8fe9af6bd8f938d9e391
+approved_by: T-20261215-002
+approved_at: '2026-12-15T23:58:25Z'
+approved_content_sha256: e551533cecbfc40a009fc8f5ac3e09d239b5652323be2cbd2631e765f1b9657d
+applied_at: '2026-12-15T23:58:25Z'
+content: '# DIRECTIVES
+
+
+  Priorytet: M1.
+
+  Wymaga zgody: push, PR do 0xSCADA, claim bounty, usuwanie danych, nowe zależności
+  produkcyjne.
+
+  Zakazane: sekrety, force push, --no-verify.
+
+  Bounty: claim na GitHub tylko po jawnej zgodzie usera, przez `claim --post --yes`
+  z tokenem; domyślnie helper pokazuje treść i nic nie wysyła.
+
+  '
