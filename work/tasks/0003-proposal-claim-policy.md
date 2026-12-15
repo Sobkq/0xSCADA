@@ -2,7 +2,7 @@
 id: "0003"
 slug: proposal-claim-policy
 stream: "0003"
-status: ready
+status: done
 milestone: M1
 intent_refs: [I-001]
 type: infra
