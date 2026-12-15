@@ -30,7 +30,7 @@ out_of_scope:
   - push do 0xSCADA, PR, claim bounty
   - zmiana polityki modeli
 branch: task/0001-nats-opt-in
-base_sha: c177258
+base_sha: 8253fcc
 depends_on: []
 approved_by: T-20261215-001
 approved_at: 2026-12-15T03:26:03Z
