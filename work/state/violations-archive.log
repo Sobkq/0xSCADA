@@ -1,0 +1,9 @@
+# Rozwiązane 2026-12-15T03:30:12Z: false positive: .env.example to szablon, nie sekret; hook poprawiony na .env(.local|development|production|test|secret)
+2026-12-15T03:29:50Z main secret_file_staged .env.example
+server/__tests__/simulator-default.test.ts
+server/services/nats/__tests__/nats-opt-in.test.ts
+server/services/nats/index.ts
+server/simulator.ts
+work/events/events.jsonl
+work/state/counters.json
+work/tasks/0001-nats-opt-in-738.md

@@ -68,8 +68,9 @@ if printf '%s\n' "$ADDED_LINES" | grep -Eiq "$SECRETS_PATTERN" 2>/dev/null; then
     echo "BLAD: wykryto sekret w stage. Usun z commita i z historii." >&2
     note_violation secret_in_stage "$STAGED"; exit 1
 fi
-# .env* / dane logowania / klucze nie moga byc staged
-if printf '%s\n' "$STAGED" | grep -Eq '(^|/)\.env|credential|auth\.json|\.pem$|\.key$'; then
+# .env* / dane logowania / klucze nie moga byc staged; szablony .example/.sample/.template sa OK
+ENV_STAGED=$(printf '%s\n' "$STAGED" | grep -E '(^|/)\.env' | grep -vE '(^|/)\.env\.(example|sample|template)$' || true)
+if [ -n "$ENV_STAGED" ] || printf '%s\n' "$STAGED" | grep -Eq 'credential|auth\.json|\.pem$|\.key$'; then
     echo "BLAD: probujesz zcommitowac plik z danymi logowania / kluczem." >&2
     note_violation secret_file_staged "$STAGED"; exit 1
 fi
