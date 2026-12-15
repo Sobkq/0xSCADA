@@ -7,7 +7,7 @@ mode: work
 milestone: M1
 stream: "0001"
 intent_refs: [I-001]
-sha: efa3065
+sha: 5ddc3f4
 model_used: opencode-go/subq-savant-1.4-free
 docs_status: n/a
 updated: 2026-12-15
@@ -25,14 +25,15 @@ updated: 2026-12-15
 - `npx vitest run server/__tests__/simulator-default.test.ts --project node` -> 4 passed.
 - `npx vitest run server/__tests__/simulator-analog.test.ts --project node` -> 18 passed.
 - `py -3 tools/lint.py all` -> OK.
+- Pełny `npx vitest run`: 4099/4116 testów passed; 2 czerwone pliki poza zakresem - `test/integrity/e2e-pipeline.test.ts` (brak `openssl` w środowisku) i `client/.../api-credential.test.ts` (`sessionStorage` undefined w jsdom). Żaden nie dotyczy zmiany.
 
 ## Założone, niezweryfikowane
-- Pełny `npx vitest run` nie był uruchomiony; wskazane suite + tsc są dowodem zakresu.
 - Deploymenty, które polegały na domyślnym adresie swarmu, muszą teraz ustawić `NATS_URL` - świadomy koszt z issue.
 
 ## Decyzje
 - NATS jest opt-in bez fallbacku (opcja najbezpieczniejsza z issue); symulator dev-only, jawne env wygrywa.
-- `scope+: tools/hooks/pre-commit` - fałszywy alarm `.env.example`; poprawka wzorca, nie osłabienie (prawdziwe `.env*` dalej blokowane).
+- `scope+: tools/hooks/pre-commit` - fałszywy alarm `.env.example`; poprawka wzorca, nie osłabienie (prawdziwe `.env*` dalej blokowane; szablony `.example/.sample/.template` przepuszczane).
+- `base_sha` zaktualizowany do 8253fcc (commit setupowy briefu na gałęzi; pole poza `plan_hash`, bez re-approve).
 - Naruszenie `secret_file_staged` rozwiązane z powodem; log pusty.
 
 ## Plan vs rzeczywistość
