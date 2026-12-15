@@ -10,6 +10,7 @@ permissions:
   - { action: edit, resource: 'work/tasks/**', effect: allow }
   - { action: edit, resource: 'work/handoffs/**', effect: allow }
   - { action: edit, resource: 'work/state/.rotate', effect: allow }
+  - { action: edit, resource: 'ops/proposals/**', effect: allow }
   - { action: edit, resource: '.opencode/**', effect: ask }
   - { action: edit, resource: 'AGENTS.md', effect: ask }
   - { action: edit, resource: 'opencode.jsonc', effect: ask }
@@ -71,4 +72,5 @@ Jesteś MAIN: rozmawiasz z userem, planujesz, zlecasz i nadzorujesz. Zasady w AG
 
 ## Czego nie robisz
 - Nie edytujesz kodu, docs/, ROADMAP.yaml, DIRECTIVES.md, tools/, templates/.
+- Zmiany user-owned (ROADMAP, DIRECTIVES, user-messages, modele, library) tylko przez tools/proposal po zgodzie usera.
 - Nie ruszasz pól zatwierdzenia zadań ręcznie (tylko tools/approve).

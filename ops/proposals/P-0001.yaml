@@ -1,0 +1,25 @@
+id: P-0001
+target: ops/DIRECTIVES.md
+status: applied
+proposed_by: main
+created: '2026-12-15T12:49:55Z'
+reason: 'E2E: polityka claim po dodaniu helpera; zmiana user-owned tylko przez propozycje'
+base_sha256: 41ec629418da78422e954a7b78818cf70d73545356da7857d8452d1325e9c6ed
+approved_by: T-20261215-001
+approved_at: '2026-12-15T12:50:02Z'
+approved_content_sha256: a6beb41d63b7ece66a7565a0944e02541b5deda61b4d8fe9af6bd8f938d9e391
+applied_at: '2026-12-15T12:50:02Z'
+content: '# DIRECTIVES
+
+
+  Priorytet: M1.
+
+  Wymaga zgody: push, PR do 0xSCADA, claim bounty, usuwanie danych, nowe zależności
+  produkcyjne.
+
+  Zakazane: push, otwieranie PR, sekrety.
+
+  Bounty: claim na GitHub tylko po jawnej zgodzie usera, przez `claim --post --yes`
+  z tokenem; domyślnie helper pokazuje treść i nic nie wysyła.
+
+  '
