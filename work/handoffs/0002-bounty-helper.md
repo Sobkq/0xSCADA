@@ -7,7 +7,7 @@ mode: work
 milestone: M1
 stream: "0002"
 intent_refs: [I-001]
-sha: c316b29
+sha: 9912eba
 model_used: opencode-go/subq-savant-1.4-free
 docs_status: n/a
 updated: 2026-12-15
@@ -20,7 +20,8 @@ updated: 2026-12-15
 
 ## Zweryfikowane
 - `npx tsc --noEmit` -> 0 błędów.
-- `npx vitest run server/services/bounty --project node` -> 14 passed.
+- `npx vitest run server/services/bounty --project node` -> 16 passed (2 pliki).
+- Pełny `npx vitest run` -> 4115/4132 passed; te same 2 środowiskowe pliki co w 0001 (brak `openssl`, `sessionStorage` w jsdom), bez regresji.
 - `py -3 tools/lint.py all` -> OK.
 - Smoke live read-only: `list` -> brak agent ready; `check 738` -> wszystkie ścieżki istnieją; `show 738` -> tytuł + URL.
 
@@ -35,7 +36,7 @@ updated: 2026-12-15
 
 ## Plan vs rzeczywistość
 - Dwa testy poprawione po pierwszym uruchomieniu: regex ścieżek słusznie łapie też katalogi z komend „Prove it" (`server/services/nats`); poprawiłem oczekiwania, nie kod.
-- Brak zmian po review (jeszcze przed review).
+- Review runda 1 (verdict pass z uwagami): dodany `bin.ts`, by CLI dało się importować w testach; test `claim` bez flag = jeden GET, zero POST. `PATH_RE` zna teraz tools/docker/ops/library i .py/.sh/.html. `check` ogranicza ścieżki do roota repo. `draft` nie nadpisuje bez `--force`. Usunięte martwe `issueNumber`.
 
 ## Nie zrobione
 - Integracja komendy z oficjalnym `cli/` 0xSCADA.
