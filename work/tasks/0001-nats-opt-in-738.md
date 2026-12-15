@@ -2,7 +2,7 @@
 id: "0001"
 slug: nats-opt-in-738
 stream: "0001"
-status: ready
+status: done
 milestone: M1
 intent_refs: [I-001]
 type: code
