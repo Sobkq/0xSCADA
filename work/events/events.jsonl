@@ -1,0 +1,1 @@
+{"ts": "2026-12-15T03:26:03Z", "type": "approval", "actor": "user", "refs": {"tasks": "0001", "transcript": "T-20261215-001"}, "data": {"plan_hashes": {"0001": "sha256:c270e750d1ab9c623e135ba136187075736d6d43ea0ff9be9540dbc9922fd2b1"}, "status": "ready"}, "evidence": ["work/tasks/0001-nats-opt-in-738.md"]}

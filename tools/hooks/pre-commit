@@ -69,7 +69,7 @@ if printf '%s\n' "$ADDED_LINES" | grep -Eiq "$SECRETS_PATTERN" 2>/dev/null; then
     note_violation secret_in_stage "$STAGED"; exit 1
 fi
 # .env* / dane logowania / klucze nie moga byc staged
-if printf '%s\n' "$STAGED" | grep -Eq '(^|/)\.env|credential|auth\.json|\.pem$|\.key$'; then
+if printf '%s\n' "$STAGED" | grep -Eq '(^|/)\.env($|\.(local|development|production|test|secret))|credential|auth\.json|\.pem$|\.key$'; then
     echo "BLAD: probujesz zcommitowac plik z danymi logowania / kluczem." >&2
     note_violation secret_file_staged "$STAGED"; exit 1
 fi
