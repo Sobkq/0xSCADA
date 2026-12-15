@@ -57,3 +57,6 @@ ops/models-catalog.json
 
 __pycache__/
 *.pyc
+
+# bounty helper drafts (wallet placeholder, never committed)
+work/bounty/
