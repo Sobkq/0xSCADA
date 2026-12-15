@@ -54,3 +54,6 @@ ops/status.json
 ops/roadmap.json
 ops/inbox.json
 ops/models-catalog.json
+
+__pycache__/
+*.pyc
