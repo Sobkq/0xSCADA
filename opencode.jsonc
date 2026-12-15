@@ -1,0 +1,80 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "default_agent": "main",
+  "instructions": [
+    "work/state/STATE.md",
+    "ops/DIRECTIVES.md"
+  ],
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 15000
+    },
+    "buffer": "60%"
+  },
+  "experimental": {
+    "subagent_depth": 2
+  },
+  "policies": [
+    {
+      "action": "tool.use",
+      "resource": "shell:git push --force *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git push -f *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git push * --force*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git commit * --no-verify*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:git commit --no-verify*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:sudo *",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*secret*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "shell:*Secret*",
+      "effect": "deny"
+    }
+  ],
+  "agents": {
+    "compaction": {
+      "model": "opencode-go/subq-savant-1.4-free"
+    },
+    "main": {
+      "model": "opencode-go/subq-savant-1.4-free"
+    },
+    "worker": {
+      "model": "opencode-go/subq-savant-1.4-free"
+    },
+    "scribe": {
+      "model": "opencode-go/beam-contributor"
+    },
+    "reviewer": {
+      "model": "opencode-go/subq-savant-1.4-free"
+    },
+    "critic": {
+      "model": "opencode-go/beam-contributor"
+    }
+  }
+}

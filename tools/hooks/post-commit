@@ -1,0 +1,10 @@
+#!/bin/sh
+# post-commit: liczniki dla tools/maintenance + swiezy STATE
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
+if command -v py >/dev/null 2>&1; then PYBIN="py -3";
+elif command -v python3 >/dev/null 2>&1; then PYBIN="python3";
+else PYBIN="python"; fi
+if [ -f tools/maintenance.py ]; then $PYBIN tools/maintenance.py >/dev/null 2>&1 || true; fi
+if [ -f tools/state.py ]; then $PYBIN tools/state.py >/dev/null 2>&1 || true; fi
+exit 0

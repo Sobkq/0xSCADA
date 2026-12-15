@@ -1,0 +1,74 @@
+# models-policy.yaml - konfiguracja modelu / auto-swap / rotacja (USER-CONFIGURABLE, NOT secrets)
+# Wszystko ręcznie konfigurowalne; auto-* NIE omija deny/approve/git-push/Config-Change; NIE ukrywa podmiany; NIE zatwierdza; NIE zmienia celu/scope/kryteriów.
+updated: 2026-12-13
+enabled: false                 # master switch dla auto-*; false = tylko raportuj
+manual_override: true          # user ma zawsze pierwszeństwo; fallback 'ask'
+
+defaults:
+  provider_model: "opencode-go/subq-savant-1.4-free"   # wymagane; NIE twierdzimy, że model istnieje; `opencode-cli` + provider; `set-models`
+  variant: null                           # provider/model#wariant
+  stall_timeout_seconds: 300             # globalny; progi kontekstu per model: ops/models/context-profiles.json
+  max_retries: 2
+  restart_child: false                    # report-only: watchdog nie restartuje sesji
+  notify: true
+  on_hang: ask                            # ask | restart | blocked | fallback | rotate
+  on_exhausted: ask                       # ask | fallback | blocked | rotate
+  on_exhausted_mid_task: ask              # limit wyczerpany W TRAKCIE zadania -> dziecko hang; parent-czeka-kontrola
+  compaction_model: "opencode-go/subq-savant-1.4-free"  # agents.compaction.model; NIE wyczerpany free; fallback rotate-main; brak per-agent
+
+# ręczna kolejność fallbacku (zweryfikowana przez usera + opencode-cli; brak auto-wymyślania)
+fallback_order: []                        # [{provider_model, variant}]
+
+# uprawnienia zostają; nic nie omijamy
+guardrails:
+  never_bypass_deny: true
+  never_auto_approve_ask: true
+  never_push: true
+  never_change_intent_scope_criteria: true
+  never_hide_swap: true
+  never_claim_success_without_proof: true
+  secrets_redacted: true
+
+roles:                                    # per-rola; `<...>` do uzupełnienia; subagent bez modelu dziedziczy
+  main:        { provider_model: "opencode-go/subq-savant-1.4-free", fallback: [{provider_model: "opencode-go/iceman-contributor-free"}] }
+  worker:      { provider_model: "opencode-go/subq-savant-1.4-free", fallback: [{provider_model: "opencode-go/beam-contributor"}] }
+  scribe:      { provider_model: "opencode-go/beam-contributor", fallback: [{provider_model: "opencode-go/iceman-contributor-free"}] }
+  reviewer:    { provider_model: "opencode-go/subq-savant-1.4-free", fallback: [{provider_model: "opencode-go/beam-contributor"}] }
+  critic:      { provider_model: "opencode-go/beam-contributor", fallback: [{provider_model: "opencode-go/subq-savant-1.4-free"}] }
+  compaction:  { provider_model: "opencode-go/subq-savant-1.4-free", fallback: [{provider_model: "opencode-go/beam-contributor"}] }
+
+# pula modeli workerów: delegujący (main) wybiera TYLKO z tej puli, według zadania i opisów usera.
+# Opisy są pisane przez usera; agent ich nie wymyśla ani nie zmienia. Provider spoza allowlisty = błąd.
+worker_pool:
+  provider_allowlist: [opencode-go]        # warunek usera: trzymamy się providera opencode-go (free się nie wyczerpują)
+  models:
+    - provider_model: "opencode-go/subq-savant-1.4-free"
+      description: "Darmowy, nielimitowany, potężny kontekst. Świetny w znajdowaniu konkretnych informacji w kontekście i repo, ale trochę wolny. Proste zadanie nie musi być dla niego."
+    - provider_model: "opencode-go/iceman-contributor-free"
+      description: "Całkiem sprawnie myśli, przestrzega reguł, ale nie jest najlepszy ani najszybszy - po prostu w porządku, czasem tego potrzeba (np. do swarmu). Wymaga w miarę częstych rotacji; max 1 kompaktacja na rundę."
+    - provider_model: "opencode-go/beam-contributor"
+      description: "Szybki, nie bardzo głupi, ale miewa swoje 'momenty'. Jest okej, ale trzeba go pilnować."
+    - provider_model: "opencode-go/muse-ember-1.1-free"
+      description: "Nie wiem czy działa, powinien być. Jeszcze nie testowany, ale potencjalnie może mieć najlepsze rozumowanie z ekipy poza Savantem, będąc szybszym. Potencjalnie dobry worker, ale to jeden wielki '?'."
+
+# rotacja main podczas rozmowy (ADR spike 14: plugin NIE kończy TUI; /exit/wrapper; session handoff; tools/state)
+rotation:
+  enabled: false
+  max_compactions: 1                       # po 1. kompaktacji następny limit kontekstu = rotacja
+  on: [stream_done, command, steps, model_fallback]   # progi per model: ops/models/context-profiles.json
+  rotate_main_skill: rotate-main
+  rotate_marker: work/state/.rotate
+  re_pin_model: false                       # przepięcie modelu kolejnej sesji wg polityki (NIE zweryfikowane)
+  session_handoff_template: templates/handoff.md
+  wrapper: tools/run-main.ps1
+
+# sprawdzanie dostępności (on-demand + bramka przed delegacją) i pilnowanie zwieszonych sesji (tools/model-watch)
+watchdog:
+  enabled: false
+  poll_seconds: 60
+  periodic: false                           # harmonogram okresowy out (plan v4)
+  check_availability: true                  # `opencode-cli` provider/model; NIE twierdzimy quota; NIE wymyślamy
+  detect_parent_waiting_on_hung_subagent: true
+  last_activity_source: [session_execution_succeeded, session_usage_updated, logs, file_mtime]
+  on_hang_detect: [notify, blocked, ask]     # report-only; bez auto-kill/restart/fallback
+  blocked_not_wait_forever: true

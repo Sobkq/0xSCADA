@@ -41,3 +41,16 @@ coverage/
 # HSM software-signer key material (never commit)
 .keys/
 .secrets/
+
+# stock-folder protocol (local instance)
+.tools/
+work/state/*
+work/mail/
+!work/state/counters.json
+!work/state/violations.log
+!work/state/violations-archive.log
+ops/log/
+ops/status.json
+ops/roadmap.json
+ops/inbox.json
+ops/models-catalog.json

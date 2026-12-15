@@ -1,0 +1,11 @@
+# models-watch-whitelist.yaml - jawna whitelist sprawdzania dostepnosci/quota
+# Edytowana przez panel (zgoda usera). Brak sekretow.
+enabled: true
+allow_unlisted: false
+models:
+  - opencode-go/beam-contributor
+  - opencode-go/iceman-contributor-free
+  - opencode-go/muse-ember-1.1-free
+  - opencode-go/subq-savant-1.4-free
+note: "Lista profili/opencode != weryfikacja dostepnosci/quota. Checki moga byc kosztowne; domyslnie brak checkow."
+cost_warning: "Sprawdzanie dostepnosci/quota moze byc kosztowne lub odczuwalne; domyslnie tylko whitelist + jawna akcja."

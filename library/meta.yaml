@@ -1,0 +1,42 @@
+# meta.yaml - user-owned: tagi/status/opis per ścieżka. Status verified ustawia user.
+
+"0xSCADA/ADR-0021.md":
+  tags: [bounty, scada]
+"0xSCADA/CLAUDE.md":
+  tags: [bounty, scada]
+"0xSCADA/CONTRIBUTING.md":
+  tags: [bounty, scada]
+"0xSCADA/QE-METHODOLOGY.md":
+  tags: [bounty, scada]
+"0xSCADA/README.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-quickstart.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/01-port-pid-autotuning.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/02-port-nl-query.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/03-port-agent-marketplace.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/04-simulator-analog-tags.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/05-wire-gr-listen.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/06-sqlite-alarm-parity.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/07-retire-intelligence-mocks.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/08-type-storage-layer.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/09-consolidate-service-startup.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/10-route-contract-tests.md":
+  tags: [bounty, scada]
+"0xSCADA/agent-ready-issues/README.md":
+  tags: [bounty, scada]
+"0xSCADA/ai-agent-bounty-guide.md":
+  tags: [bounty, scada]
+"0xSCADA/bounty-metadata-schema.md":
+  tags: [bounty, scada]
+"0xSCADA/project-AGENTS.md":
+  tags: [bounty, scada]

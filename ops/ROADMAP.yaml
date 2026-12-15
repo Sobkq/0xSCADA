@@ -1,0 +1,8 @@
+updated: 2026-12-15
+milestones:
+  - id: M1
+    title: "Adaptacja do 0xSCADA"
+    goal: "Stock-folder działa jako protokół na istniejącym projekcie 0xSCADA"
+    done_when: "przykładowe zadanie bounty wykonane lokalnie z zielonymi testami, bez PR"
+    intent_refs: [I-001]
+    plan_ref: "E1"

@@ -1,0 +1,103 @@
+#!/bin/sh
+# pre-push: STOCK-REPO-SPEC-v2 sec.10.4
+# sciezki kodu = wszystko poza work/** docs/** ops/** README.md CHANGELOG.md
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
+VIOLATIONS_LOG="work/state/violations.log"; mkdir -p work/state; touch "$VIOLATIONS_LOG"
+if command -v py >/dev/null 2>&1; then PYBIN="py -3";
+elif command -v python3 >/dev/null 2>&1; then PYBIN="python3";
+else PYBIN="python"; fi
+note_violation() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) main $1 $2" >> "$VIOLATIONS_LOG"; }
+
+REMOTE="${1:-origin}"
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+
+# zakres pushu
+UPSTREAM=$(git rev-parse --abbrev-ref '@{u}' 2>/dev/null || echo "")
+if [ -n "$UPSTREAM" ]; then BASE=$(git merge-base HEAD "$UPSTREAM" 2>/dev/null || echo ""); else BASE=""; fi
+if [ -z "$BASE" ]; then
+    BASE=$(git rev-list --max-parents=0 HEAD 2>/dev/null | head -n1 || echo "")
+fi
+if [ -z "$BASE" ]; then BASE="HEAD"; fi
+
+CHANGED=$(git diff --name-only "$BASE" HEAD 2>/dev/null || echo "")
+CODE_CHANGED=$(printf '%s\n' "$CHANGED" | grep -vE '^(work/|docs/|ops/|README\.md$|CHANGELOG\.md$)' || true)
+
+# sciezki kodu + trailery zakresu
+ALL_TRAILERS=$(git log --format='%B' "$BASE..HEAD" 2>/dev/null || echo "")
+
+# ---------- 0. lint wszystkiego ----------
+if ! $PYBIN tools/lint.py all >/dev/null 2>&1; then
+    echo "BLAD: tools/lint all nie przechodzi." >&2; note_violation push_lint_failed "$BRANCH"; exit 1
+fi
+
+# ---------- 5. violations.log bez nierozwietonych + skan sekretow ----------
+if grep -Eqv '^[[:space:]]*$' "$VIOLATIONS_LOG" 2>/dev/null; then
+    echo "BLAD: $VIOLATIONS_LOG zawiera naruszenia. Rozwiaz je przed pushem." >&2
+    exit 1
+fi
+SECRETS_PATTERN='(sk-[a-zA-Z0-9]{16,}|ghp_[a-zA-Z0-9]{30,}|gho_[a-zA-Z0-9]{30,}|AKIA_[A-Z0-9]{16}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|password[[:space:]]*=|token[[:space:]]*=|Authorization:|api[_-]?key[[:space:]]*=)'
+# Tylko dodawane linie: sekret usuwany nie jest nowym wyciekiem.
+# Sekret obecny w historii = rotacja + przepisanie historii (ADR 0002), nie ten hook.
+PUSH_DIFF=$(git diff "$BASE" HEAD -U0 || true)
+PUSH_ADDED=$(printf '%s\n' "$PUSH_DIFF" | grep -E '^\+' | grep -vE '^\+\+\+' || true)
+if printf '%s\n' "$PUSH_ADDED" | grep -Eiq "$SECRETS_PATTERN" 2>/dev/null; then
+    echo "BLAD: wykryto sekret w diffie pushu." >&2; note_violation secret_in_push "$BRANCH"; exit 1
+fi
+
+# ---------- protokol lite (sec.19.3): wszystkie commity Lite:true + Approval + <=5 plikow + brak sciezek chronionych ----------
+LITE_COUNT=$(git log --format='%B' "$BASE..HEAD" 2>/dev/null | grep -c 'Lite: true' || true)
+COMMIT_COUNT=$(git rev-list --count "$BASE..HEAD" 2>/dev/null || echo 1)
+PROTECTED_RE='^(\.opencode/|AGENTS\.md|opencode\.jsonc|templates/|tools/|ops/ROADMAP\.yaml|ops/DIRECTIVES\.md)'
+IS_LITE=0
+if [ "$LITE_COUNT" -eq "$COMMIT_COUNT" ] && [ "$COMMIT_COUNT" -gt 0 ] \
+   && [ "$(git log --format='%B' "$BASE..HEAD" | grep -c 'Approval: ' || true)" -eq "$COMMIT_COUNT" ] \
+   && [ "$(printf '%s\n' "$CODE_CHANGED" | grep -vE '^[[:space:]]*$' | wc -l | tr -d ' ')" -le 5 ] \
+   && ! printf '%s\n' "$CHANGED" | grep -Eq "$PROTECTED_RE"; then
+    IS_LITE=1
+fi
+
+# ---------- 3. sciezki chronione w merge-base..HEAD wymagaja Config-Change: user ----------
+PROTECTED_CHANGED=$(printf '%s\n' "$CHANGED" | grep -E "$PROTECTED_RE" || true)
+if [ -n "$PROTECTED_CHANGED" ] && ! printf '%s' "$ALL_TRAILERS" | grep -q 'Config-Change: user'; then
+    echo "BLAD: zmiana sciezek chronionych bez trailera Config-Change: user:" >&2
+    printf '%s\n' "$PROTECTED_CHANGED" >&2
+    note_violation protected_path_no_config_change "$PROTECTED_CHANGED"; exit 1
+fi
+
+# ---------- 4. INTENT/PLAN trailery ----------
+if printf '%s\n' "$CHANGED" | grep -qx 'ops/INTENT.md'; then
+    printf '%s' "$ALL_TRAILERS" | grep -q 'Intent-Change: ' || { echo "BLAD: ops/INTENT.md wymaga Intent-Change:" >&2; exit 1; }
+fi
+if printf '%s\n' "$CHANGED" | grep -qx 'ops/PLAN.md'; then
+    printf '%s' "$ALL_TRAILERS" | grep -q 'Plan-Change: ' || { echo "BLAD: ops/PLAN.md wymaga Plan-Change:" >&2; exit 1; }
+fi
+
+if [ "$IS_LITE" -eq 1 ]; then
+    echo "OK: zakres lite (sec.19.3), pomijam review/push checks zadan."
+    exit 0
+fi
+
+# ---------- review backstop: zamkniete zadania w zakresie musza miec review pass ----------
+if [ -f tools/merge-task.py ]; then
+    if ! $PYBIN tools/merge-task.py --verify-range "$BASE..HEAD" >/dev/null 2>&1; then
+        echo "BLAD: zadanie zamkniete bez review pass (merge-task --verify-range)." >&2
+        $PYBIN tools/merge-task.py --verify-range "$BASE..HEAD" >&2 || true
+        note_violation review_backstop "$BRANCH"; exit 1
+    fi
+fi
+
+# ---------- 1+2. trunk-based: push tylko z main/master ----------
+# Review jest krokiem procesu przed merge (AGENTS.md); hook nie egzekwuje go na trunk.
+case "$BRANCH" in
+    main|master)
+        echo "OK: push trunk ($BRANCH)." ;;
+    task/*)
+        echo "BLAD: nie pushuj z galezi zadania ($BRANCH). Najpierw merge do main." >&2
+        note_violation push_from_task "$BRANCH"; exit 1 ;;
+    *)
+        echo "BLAD: push z nieobslugiwanej galezi ($BRANCH)." >&2
+        note_violation push_unknown_branch "$BRANCH"; exit 1 ;;
+esac
+
+exit 0

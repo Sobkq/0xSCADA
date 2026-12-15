@@ -1,0 +1,14 @@
+updated: 2026-12-05
+milestones:
+  - id: M1
+    title: Fundament
+    goal: Działa szkielet repo i protokół
+    done_when: tools/lint all przechodzi na wzorcowych plikach
+    intent_refs: [I-001]
+    plan_ref: E1
+  - id: M2
+    title: Pierwszy przepływ
+    goal: Zadanie przechodzi od INTENT do push bez ręcznej interwencji
+    done_when: demo.md pokazuje zielony obieg
+    intent_refs: [I-001, I-002]
+    plan_ref: E2

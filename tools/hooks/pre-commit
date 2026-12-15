@@ -1,0 +1,77 @@
+#!/bin/sh
+# pre-commit: regeneracja GENERATED + porownanie, lint work/, task --ready na task/*,
+# skan sekretow w stage, violations.log. (Pytania o typ commita/doki i trailery -> hook commit-msg.)
+# STOCK-REPO-SPEC-v2 sec.15.3. Komunikaty ASCII.
+set -euo pipefail
+ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
+VIOLATIONS_LOG="work/state/violations.log"
+mkdir -p work/state; touch "$VIOLATIONS_LOG"
+
+# Python: Windows 'py -3' pierwszy (python3 moze byc Store-shim!), potem python3/python.
+if command -v py >/dev/null 2>&1; then PYBIN="py -3";
+elif command -v python3 >/dev/null 2>&1; then PYBIN="python3";
+else PYBIN="python"; fi
+
+note_violation() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) main $1 $2" >> "$VIOLATIONS_LOG"; }
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)
+
+# 1. Regeneruj pliki GENERATED i dodaj do stage. (nie ruszamy counters.json - pisany przez tools/new-id, ADR R5)
+# Porownanie regeneracji odbywa sie przez stabilnosc tools/state (testy) + lint; nie blokujemy na znaczniku 'updated'.
+if [ -f tools/state.py ]; then $PYBIN tools/state.py >/dev/null 2>&1 || true; fi
+git add ops/status.json ops/roadmap.json ops/inbox.json ops/log work/state/STATE.md 2>/dev/null || true
+
+# 2. Lint zmienionych plikow w work/
+if [ -n "$STAGED" ]; then
+    OLDIFS=$IFS; IFS='
+'
+    for f in $STAGED; do
+        IFS=$OLDIFS
+        case "$f" in
+            work/handoffs/*.md)
+                if ! $PYBIN tools/lint.py handoff "$f" >/dev/null 2>&1; then
+                    echo "BLAD: $f nie przechodzi lint handoff." >&2
+                    note_violation handoff_lint "$f"; exit 1
+                fi ;;
+            work/tasks/*.md)
+                if ! $PYBIN tools/lint.py task "$f" >/dev/null 2>&1; then
+                    echo "BLAD: $f nie przechodzi lint task." >&2
+                    note_violation task_lint "$f"; exit 1
+                fi ;;
+        esac
+        IFS='
+'
+    done
+    IFS=$OLDIFS
+fi
+
+# 3. Na galazi task/NNNN-* wymagane lint task --ready NNNN (status ready + plan_hash + approved_by + kryteria + zaleznosci)
+BRANCH=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
+case "$BRANCH" in
+    task/*)
+        N=$(printf '%s' "$BRANCH" | sed -n 's#^task/\([0-9][0-9]*\).*#\1#p')
+        if [ -n "$N" ]; then
+            if ! $PYBIN tools/lint.py task --ready "$N" >/dev/null 2>&1; then
+                echo "BLAD: zadanie $N nie przechodzi lint task --ready $N." >&2
+                note_violation task_not_ready "$BRANCH"; exit 1
+            fi
+        fi ;;
+esac
+
+# 4. Skan sekretow w CALYM stage (w tym work/transcript) i zapis naruszenia
+SECRETS_PATTERN='(sk-[a-zA-Z0-9]{16,}|ghp_[a-zA-Z0-9]{30,}|gho_[a-zA-Z0-9]{30,}|AKIA_[A-Z0-9]{16}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|password[[:space:]]*=|token[[:space:]]*=|Authorization:|api[_-]?key[[:space:]]*=)'
+# Skanujemy tylko DODAWANE linie: usuwany wzorzec nie wchodzi do repo,
+# a sekret w historii wymaga rotacji (ADR 0002), nie blokady commita usuwajacego.
+STAGED_DIFF=$(git diff --cached -U0 -- ':!tools/hooks/*' ':!work/state/violations.log' ':!ops/DIRECTIVES.md' ':!docs/*' ':!AGENTS.md' ':!.opencode/*' ':!templates/*' ':!STOCK-REPO-SPEC*' || true)
+ADDED_LINES=$(printf '%s\n' "$STAGED_DIFF" | grep -E '^\+' | grep -vE '^\+\+\+' || true)
+if printf '%s\n' "$ADDED_LINES" | grep -Eiq "$SECRETS_PATTERN" 2>/dev/null; then
+    echo "BLAD: wykryto sekret w stage. Usun z commita i z historii." >&2
+    note_violation secret_in_stage "$STAGED"; exit 1
+fi
+# .env* / dane logowania / klucze nie moga byc staged
+if printf '%s\n' "$STAGED" | grep -Eq '(^|/)\.env|credential|auth\.json|\.pem$|\.key$'; then
+    echo "BLAD: probujesz zcommitowac plik z danymi logowania / kluczem." >&2
+    note_violation secret_file_staged "$STAGED"; exit 1
+fi
+
+exit 0

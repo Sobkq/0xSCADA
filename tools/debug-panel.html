@@ -1,0 +1,1339 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel debugowy rol - 3 kroki</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 2rem auto; max-width: 78rem; padding: 0 1rem; line-height: 1.45; }
+  h1 { font-size: 1.5rem; } h2 { font-size: 1.2rem; margin-top: 1.8rem; } h3 { font-size: 1.05rem; margin-top: 1rem; }
+  .note { border-left: 3px solid #888; padding-left: .75rem; color: #555; }
+  label { display: block; font-weight: 600; margin: .7rem 0 .25rem; }
+  input[type="file"] { display: block; }
+  table { border-collapse: collapse; width: 100%; margin-top: .6rem; }
+  th, td { border: 1px solid #999; padding: .4rem .6rem; text-align: left; vertical-align: top; }
+  th { background: #eee; }
+  .role { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
+  .unknown { color: #b00020; font-style: italic; }
+  .ok { color: #0a6b2d; font-weight: 600; }
+  .warn { color: #8a5a00; font-weight: 600; }
+  .new-model, .fb-model, select { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; }
+  button { margin: .6rem .4rem .35rem 0; padding: .45rem .9rem; cursor: pointer; }
+  textarea { width: 100%; min-height: 8rem; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; }
+  #status, #watchStatus, #modelsStatus, #probeStatus, #apiActionStatus { margin-top: .4rem; min-height: 1.2rem; }
+  .err { color: #b00020; font-weight: 600; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+  pre.box { border: 1px solid #999; padding: .6rem; overflow: auto; white-space: pre-wrap; }
+  .small { font-size: .9rem; }
+  .api-box { border: 1px solid #888; padding: .8rem; margin: .8rem 0; background: #fafafa; }
+  .api-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; margin: .4rem 0; }
+  .api-row label { margin: 0; font-weight: 600; }
+  .api-row select, .api-row input[type=text] { min-width: 16rem; }
+  .muted { color: #666; }
+  .danger { color: #8a0000; }
+  button.primary { font-weight: 600; }
+  details { border: 1px solid #999; padding: .6rem .8rem; margin: .8rem 0; background: #fafafa; }
+  details summary { cursor: pointer; font-weight: 600; }
+  .cost-box { border: 2px solid #8a5a00; background: #fff7e6; padding: .6rem .8rem; margin: .8rem 0; }
+  .tier-free { color: #0a6b2d; font-weight: 600; }
+  .tier-paid { color: #1a4fa0; font-weight: 600; }
+  .tier-unknown { color: #8a5a00; font-weight: 600; }
+  /* --- Wizja --- */
+  .tabs { display: flex; gap: .4rem; border-bottom: 2px solid #999; margin: 1rem 0 1.2rem; }
+  .tab { border: 1px solid #999; border-bottom: none; background: #f3f3f3; padding: .45rem 1rem; cursor: pointer; font-weight: 600; }
+  .tab.active { background: #fff; border-bottom: 2px solid #fff; margin-bottom: -2px; }
+  #view-vision[hidden], #view-config[hidden] { display: none; }
+  .vision-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 1rem; }
+  @media (max-width: 800px) { .vision-grid { grid-template-columns: 1fr; } }
+  .card { border: 1px solid #bbb; border-radius: 6px; padding: .7rem .9rem; margin: .7rem 0; background: #fbfbfb; }
+  .card h3 { margin: .1rem 0 .6rem; font-size: 1rem; }
+  .chip { display: inline-block; border-radius: 999px; padding: .08rem .55rem; font-size: .8rem; font-weight: 700; border: 1px solid #999; background: #eee; }
+  .chip.ok { background: #e3f5e8; border-color: #0a6b2d; color: #0a6b2d; }
+  .chip.warn { background: #fff4d6; border-color: #8a5a00; color: #8a5a00; }
+  .chip.err { background: #fde8e8; border-color: #b00020; color: #b00020; }
+  .chip.neutral { background: #eef1f5; border-color: #667; color: #334; }
+  .bar { height: .7rem; background: #e4e4e4; border-radius: 999px; overflow: hidden; margin: .2rem 0 .5rem; }
+  .bar > span { display: block; height: 100%; background: #3d7ea6; }
+  .kv { display: grid; grid-template-columns: 9rem 1fr; gap: .15rem .6rem; font-size: .9rem; }
+  .kv div:nth-child(odd) { color: #555; }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+  .vision-list { margin: .2rem 0; padding-left: 1.1rem; }
+  .vision-list li { margin: .18rem 0; }
+</style>
+</head>
+<body>
+<h1>Panel debugowy rol</h1>
+
+<nav class="tabs" aria-label="Widoki panelu">
+  <button class="tab active" type="button" data-view="vision">Wizja</button>
+  <button class="tab" type="button" data-view="config">Konfiguracja</button>
+</nav>
+
+<section id="view-vision" aria-label="Wizja i interpretacja">
+  <div class="vision-grid">
+    <div class="card"><h3>Brief</h3><div id="visionBrief" class="small">…</div></div>
+    <div class="card"><h3>Pewność interpretacji</h3><div id="visionConfidence" class="small">…</div></div>
+  </div>
+  <div class="card"><h3>Mapa intencji (Twoje słowa → AI → plan → dowód)</h3><div id="visionClauses" class="small">…</div></div>
+  <div class="card"><h3>Postęp</h3><div id="visionProgress" class="small">…</div></div>
+  <div class="card"><h3>Założenia</h3><div id="visionAssumptions" class="small">…</div></div>
+  <div class="card"><h3>Konflikty i ryzyka</h3><div id="visionRisks" class="small">…</div></div>
+  <div class="card"><h3>Pytania</h3><div id="visionQuestions" class="small">…</div></div>
+  <div class="card"><h3>Modele</h3><div id="visionModels" class="small">…</div></div>
+  <div class="card small muted">Koszt tego widoku: $0 — czyta pliki. Analiza AI tylko przez sesję główną (shape-intent), nie przez panel.</div>
+  <div id="visionStatus" class="small warn" role="status" aria-live="polite">Wczytywanie…</div>
+</section>
+
+<div id="view-config">
+<div id="apiMode" class="api-box small">
+  <strong>Tryb API:</strong> <span id="apiModeText" class="warn">offline (brak lokalnego serwera panelu)</span>
+  <div id="apiModeDetail" class="muted">Uruchom: <code>py -3 tools/panel.py</code> (127.0.0.1, port z OS, auto-open).</div>
+</div>
+
+<!-- A. PRZEGLAD ROL -->
+<h2>A. Przegląd ról (tylko odczyt)</h2>
+<table>
+  <thead><tr><th>Rola</th><th>Aktualny model</th><th>Fallbacki</th></tr></thead>
+  <tbody id="rolesTable"></tbody>
+</table>
+
+<!-- B. MODELE -->
+<h2>B. Modele (inwentaryzacja + ceny)</h2>
+<p class="note small">Tryb API: pobierz z allowlisty (opencode models + snapshot cen models.dev). Tryb offline: wklej wynik <code>opencode models</code> i kliknij "Wczytaj modele (z pola)". Lista modeli/profili to inwentaryzacja, NIE weryfikacja dostepnosci/quota.</p>
+<div class="api-row">
+  <button id="fetchModelsApi" type="button" class="primary">Pobierz modele (API)</button>
+  <button id="loadModels" type="button">Wczytaj modele (z pola)</button>
+</div>
+<label for="modelsIn">Lista modeli (linie provider/model) lub JSON:</label>
+<textarea id="modelsIn" spellcheck="false" placeholder="opencode-go/iceman-contributor-free&#10;provider/model"></textarea>
+<div id="modelsStatus" role="status" aria-live="polite"></div>
+<p class="note small">Jesli brak listy modeli: unknown (brak listy modeli).</p>
+<div id="catalogStatus" class="small muted">Snapshot cen: (brak danych)</div>
+<div id="modelsByTier"></div>
+
+<details>
+  <summary>Profil kontekstu modelu (per model, zaawansowane)</summary>
+  <div class="api-box small" style="margin:.5rem 0">
+    <div class="api-row">
+      <div><label for="ctxModel">Model</label><select id="ctxModel" style="min-width:20rem"><option value="">(wybierz model)</option></select></div>
+    </div>
+    <div class="api-row">
+      <div><label for="ctxSoft">soft %</label><input type="number" id="ctxSoft" min="1" max="99" style="width:6rem"></div>
+      <div><label for="ctxHard">hard %</label><input type="number" id="ctxHard" min="2" max="100" style="width:6rem"></div>
+    </div>
+    <button id="saveCtxProfile" type="button">Zapisz profil (API, mutacja)</button>
+    <button id="resetCtxProfile" type="button">Wyczyść nadpisania (API)</button>
+    <div id="ctxStatus" role="status" aria-live="polite" class="small"></div>
+    <div class="muted small">Kontekst = brama: soft doradza na bezpiecznej granicy, hard wymusza. Jedna kompaktacja, potem rotacja. Puste pole = dziedzicz.</div>
+  </div>
+</details>
+
+<!-- C. DOSTEPNOSC I KOSZT -->
+<h2>C. Dostępność i koszt</h2>
+<div class="cost-box">
+  <strong>Ostrzezenie kosztowe:</strong> probe wysyla prawdziwe zapytania do modeli, tworzy sesje i zuzywa tokeny (koszt). Uruchamiaj swiadomie. Wynik per model: ✅ OK / ❌ LIMIT WYCZERPANY / ⏭️ pominiety (pominięty). Whitelist kontroluje koszty.
+</div>
+<p class="note small">Zaznacz modele do sprawdzenia (domyslnie nic; whitelist kontroluje koszt). Nastepnie kliknij "Sprawdz dostepnosc (probe)".</p>
+<div id="probeCheckboxList" style="max-height:12rem;overflow:auto;border:1px solid #ccc;padding:.4rem"></div>
+<div class="api-row" style="margin-top:.6rem">
+  <button id="probeModelsApi" type="button" class="primary">Sprawdz dostepnosc (probe)</button>
+  <button id="probeSelectWhitelistApi" type="button">Zaznacz whitelist</button>
+</div>
+<div id="probeStatus" role="status" aria-live="polite" class="small"></div>
+<pre id="probeOut" class="box small" aria-label="Wynik probe">(brak probe)</pre>
+
+<details>
+  <summary>Zaawansowane: Whitelist sprawdzania dostepnosci (zapis do YAML)</summary>
+  <div class="api-box small" id="whitelistBox" style="margin:.5rem 0">
+    <div><strong>Whitelist</strong> (kontrola kosztow): <span id="wlStatus" class="warn">nieznany (odswiez status API)</span></div>
+    <div>Plik: <code>ops/models-watch-whitelist.yaml</code> (jawny, bez sekretow).</div>
+    <div id="wlModels" class="small"></div>
+    <div style="margin-top:.5rem">
+      <label><input type="checkbox" id="wlEnabled"> Wlacz sprawdzanie dostepnosci (enabled)</label>
+      <label style="margin-left:1rem"><input type="checkbox" id="wlAllowUnlisted"> allow_unlisted</label>
+    </div>
+    <div style="margin-top:.5rem;max-height:10rem;overflow:auto;border:1px solid #ccc;padding:.4rem">
+      <div id="wlCheckboxList"></div>
+    </div>
+    <div class="api-row" style="margin-top:.5rem">
+      <button id="saveWhitelistApi" type="button">Zapisz whitelistę (API, mutacja)</button>
+    </div>
+    <div id="wlSaveStatus" role="status" aria-live="polite" class="small"></div>
+  </div>
+</details>
+
+<!-- D. USTAWIENIA ROL -->
+<h2>D. Ustawienia ról (model + fallbacki)</h2>
+<p class="note small">Jeden panel. Zmiany wymagaja potwierdzenia (confirm z dokladnym efektem) i zmieniaja repo przez allowliste. API mutacje: Ustaw model roli (API, mutacja), Zastosuj fallback (API, mutacja).</p>
+<div class="api-box">
+  <div class="api-row">
+    <div>
+      <label for="apiRole">Rola</label>
+      <select id="apiRole"></select>
+    </div>
+    <div>
+      <label for="apiModel">Model (provider/model) - lista z cenami lub wpis reczny</label>
+      <input type="text" id="apiModel" class="new-model" list="apiModelList" placeholder="provider/model" style="min-width:20rem">
+      <datalist id="apiModelList"></datalist>
+      <div class="small">Mozesz wybrac z listy pobranej (dropdown/datalist) albo wpisac recznie (unknown dopuszczalny).</div>
+    </div>
+  </div>
+  <div class="api-row">
+    <div class="small" id="currentModelInfo">Aktualny model: (brak danych) | Fallbacki: (brak)</div>
+  </div>
+  <div class="api-row">
+    <button id="setModelApi" type="button" class="primary">Ustaw model</button>
+    <button id="addFallbackApi" type="button">Dodaj jako fallback</button>
+    <select id="apiFallback" style="max-width:28rem"><option value="">(fallback z policy)</option></select>
+    <button id="applyFallbackApi" type="button">Zastosuj fallback</button>
+  </div>
+  <div id="apiActionStatus" role="status" aria-live="polite" class="small"></div>
+  <pre id="apiActionOut" class="box small" aria-label="Wynik akcji API">(brak akcji)</pre>
+</div>
+
+<!-- E. PULA WORKEROW -->
+<h2>E. Pula workerów (modele do zadań)</h2>
+<p class="note small">Delegujący wybiera TYLKO z tej puli. Opisy są usera - agent ich nie wymyśla. Mutacje przez allowlistę <code>set-models</code>.</p>
+<div class="api-box">
+  <div id="poolStatus" class="small muted">(odśwież status API)</div>
+  <table>
+    <thead><tr><th>Model</th><th>Opis (user)</th><th>Akcje</th></tr></thead>
+    <tbody id="poolRows"></tbody>
+  </table>
+  <div class="api-row">
+    <div><label for="poolModel">Model (provider/model)</label><input id="poolModel" type="text" placeholder="opencode-go/model" style="min-width:20rem"></div>
+    <div><label for="poolDesc">Opis charakterystyki</label><input id="poolDesc" type="text" placeholder="krótki opis od usera" style="min-width:20rem"></div>
+  </div>
+  <div class="api-row">
+    <button id="poolAddApi" type="button" class="primary">Dodaj do puli (API, mutacja)</button>
+  </div>
+  <div id="poolActionStatus" role="status" aria-live="polite" class="small"></div>
+  <div class="muted small">Offline: <code>py -3 tools/set-models.py --pool-add &lt;model&gt; "opis"</code></div>
+</div>
+
+<!-- F. KOSZT / ROTACJA / STATE -->
+<h2>F. Koszt, rotacja i stan (tylko odczyt)</h2>
+<div class="api-box">
+  <h3>Koszt</h3>
+  <pre id="costView" class="box small">(brak danych)</pre>
+  <h3>Rotacja (doradca)</h3>
+  <div class="api-row">
+    <div><label for="rotModel">Model</label><input id="rotModel" type="text" placeholder="provider/model" style="min-width:20rem"></div>
+    <div><label for="rotSteps">Kroki</label><input id="rotSteps" type="number" min="0" value="0" style="width:6rem"></div>
+    <div><label for="rotContext">Kontekst %</label><input id="rotContext" type="number" min="0" max="100" style="width:6rem"></div>
+    <button id="rotAdviseApi" type="button">Doradź (API)</button>
+  </div>
+  <pre id="rotOut" class="box small">(brak dorady)</pre>
+  <h3>Bieżący stan</h3>
+  <pre id="stateOut" class="box small">(brak stanu)</pre>
+</div>
+
+<!-- E. ZAAWANSOWANE -->
+<details>
+  <summary>Zaawansowane: status aktywnosci, watchdog, tryb awaryjny</summary>
+  <div class="api-box small" id="activityBox" style="margin-bottom:.8rem">
+    <strong>Status aktywnosci sesji (0 tokenow):</strong>
+    <span id="activityStatus" class="muted">brak danych</span>
+    <div id="activityCounts" class="small"></div>
+    <div id="activityList" class="small" style="max-height:8rem;overflow:auto"></div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <label>Komenda (sprawdz CLI/dostepnosc):</label>
+      <textarea id="cmdAvail" readonly spellcheck="false">py -3 tools/model-watch.py --check-cli --check-availability</textarea>
+    </div>
+    <div>
+      <label>Komenda (bramka przed delegacja, z plikiem activity):</label>
+      <textarea id="cmdGate" readonly spellcheck="false">py -3 tools/model-watch.py --pre-delegation --activity work/state/activity.jsonl --check-cli</textarea>
+    </div>
+  </div>
+  <label for="watchIn">Wklej JSON raportu watchdoga:</label>
+  <textarea id="watchIn" spellcheck="false" placeholder='{"tool":"model-watch", ...}'></textarea>
+  <button id="loadWatch" type="button">Wczytaj raport watchdoga</button>
+  <button id="runWatchApi" type="button">Uruchom watchdog (API)</button>
+  <div id="watchStatus" role="status" aria-live="polite"></div>
+  <pre id="watchOut" class="box" aria-label="Wynik watchdoga">(brak raportu)</pre>
+
+  <h3>Tryb awaryjny (generuj komendy, wklej JSON)</h3>
+  <label for="cfg">Wybierz plik <code>opencode.jsonc</code>:</label>
+  <input id="cfg" type="file" accept=".jsonc,.json">
+  <div id="status" role="status" aria-live="polite"></div>
+  <button id="gen" type="button">Generuj polecenia set-models</button>
+  <button id="genPolicy" type="button">Generuj fragment models-policy</button>
+  <button id="refreshApi" type="button">Odswiez status (API)</button>
+  <label for="out">Wynik (do recznego skopiowania):</label>
+  <textarea id="out" readonly spellcheck="false"></textarea>
+  <table>
+    <thead><tr><th>Rola</th><th>Aktualny model</th><th>Nowy model (z listy lub recznie)</th><th>Fallback (opcjonalnie, przecinki)</th><th>Uwaga</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+</details>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var ROLES = ['compaction', 'main', 'worker', 'scribe', 'reviewer', 'critic'];
+  var PLACEHOLDER = '<provider>/<model>';
+  var current = {};
+  var available = [];
+  var modelItems = [];
+  var catalogMeta = null;
+  var rows = document.getElementById('rows');
+  var status = document.getElementById('status');
+  var out = document.getElementById('out');
+
+  function fmtPrice(item) {
+    if (!item) return 'cena: nieznana';
+    if (item.tier === 'free' || ((item.input_per_1m===0||item.input_per_1m==='0') && (item.output_per_1m===0||item.output_per_1m==='0'))) return 'FREE';
+    if (item.input_per_1m == null && item.output_per_1m == null) return 'cena: nieznana';
+    var inp = item.input_per_1m == null ? '?' : ('$'+item.input_per_1m);
+    var outp = item.output_per_1m == null ? '?' : ('$'+item.output_per_1m);
+    return inp + ' / ' + outp + ' za 1M';
+  }
+  function tierLabel(tier) {
+    if (tier === 'free') return 'FREE';
+    if (tier === 'paid') return 'PLATNE';
+    return 'NIEZNANE';
+  }
+  function tierClass(tier) {
+    if (tier === 'free') return 'tier-free';
+    if (tier === 'paid') return 'tier-paid';
+    return 'tier-unknown';
+  }
+  function esc(s) { return String(s == null ? '' : s); }
+
+  function buildRows() {
+    rows.innerHTML = '';
+    ROLES.forEach(function (role) {
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td class="role"></td><td id="cur-' + role + '">-</td>' +
+        '<td><select id="sel-' + role + '"><option value="">(wybierz z listy)</option></select>' +
+        '<input type="text" class="new-model" id="new-' + role + '" placeholder="albo wpisz recznie provider/model"></td>' +
+        '<td><input type="text" class="fb-model" id="fb-' + role + '" placeholder="fallback1, fallback2"></td>' +
+        '<td id="note-' + role + '"></td>';
+      tr.querySelector('.role').textContent = role;
+      rows.appendChild(tr);
+      document.getElementById('sel-' + role).addEventListener('change', function (e) {
+        if (e.target.value) { document.getElementById('new-' + role).value = e.target.value; }
+      });
+    });
+  }
+  function refreshSelects() {
+    ROLES.forEach(function (role) {
+      var sel = document.getElementById('sel-' + role);
+      if (!sel) return;
+      var prev = sel.value;
+      sel.innerHTML = '<option value="">(wybierz z listy)</option>';
+      available.forEach(function (m) {
+        var o = document.createElement('option');
+        o.value = m; o.textContent = m;
+        sel.appendChild(o);
+      });
+      if (prev && available.indexOf(prev) >= 0) { sel.value = prev; }
+      markAvailability(role);
+    });
+    var dl = document.getElementById('apiModelList');
+    if (dl) {
+      dl.innerHTML = '';
+      var byId = {};
+      modelItems.forEach(function (it) { byId[it.id] = it; });
+      available.forEach(function (model) {
+        var it = byId[model];
+        var opt = document.createElement('option');
+        opt.value = model;
+        if (it) { opt.label = tierLabel(it.tier) + ' ' + fmtPrice(it); }
+        dl.appendChild(opt);
+      });
+    }
+    refreshCtxModels();
+    // probe checkboxes
+    var pcl = document.getElementById('probeCheckboxList');
+    if (pcl) {
+      pcl.innerHTML = '';
+      modelItems.forEach(function (it) {
+        var lbl = document.createElement('label');
+        lbl.style.display = 'block';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = it.id;
+        cb.checked = false;
+        cb.className = 'probe-cb';
+        lbl.appendChild(cb);
+        var span = document.createElement('span');
+        span.className = tierClass(it.tier);
+        span.textContent = ' ' + it.id + ' [' + tierLabel(it.tier) + '] ' + fmtPrice(it);
+        lbl.appendChild(span);
+        pcl.appendChild(lbl);
+      });
+    }
+  }
+  function refreshCtxModels() {
+    var cm = document.getElementById('ctxModel');
+    if (!cm) return;
+    var prev = cm.value;
+    var opts = available.slice();
+    ROLES.forEach(function (role) {
+      var m = current[role];
+      if (m && m !== PLACEHOLDER && opts.indexOf(m) < 0) { opts.push(m); }
+    });
+    cm.innerHTML = '<option value="">(wybierz model)</option>';
+    opts.forEach(function (m) {
+      var o = document.createElement('option');
+      o.value = m; o.textContent = m;
+      cm.appendChild(o);
+    });
+    if (prev && opts.indexOf(prev) >= 0) { cm.value = prev; }
+  }
+  function markAvailability(role) {
+    var note = document.getElementById('note-' + role);
+    if (!note) return;
+    var typed = (document.getElementById('new-' + role).value || '').trim();
+    var model = typed || current[role] || '';
+    if (!model || model === PLACEHOLDER) {
+      note.textContent = 'unknown (I-006)'; note.className = 'unknown'; return;
+    }
+    if (available.length === 0) {
+      note.textContent = 'brak listy modeli (unknown)'; note.className = 'warn'; return;
+    }
+    if (available.indexOf(model) >= 0) {
+      note.textContent = 'na liscie profili (dostepnosc unknown)'; note.className = 'muted';
+    } else {
+      note.textContent = 'poza lista / unknown'; note.className = 'warn';
+    }
+  }
+  function toJson(text) {
+    var result = '';
+    var i = 0, n = text.length;
+    var inString = false, quote = '', escaped = false;
+    var lineComment = false, blockComment = false;
+    while (i < n) {
+      var ch = text.charAt(i), next = text.charAt(i + 1);
+      if (lineComment) { if (ch === '\n' || ch === '\r') { lineComment = false; result += ch; } else { result += ' '; } i++; continue; }
+      if (blockComment) { if (ch === '*' && next === '/') { blockComment = false; result += '  '; i += 2; } else { result += (ch === '\n' || ch === '\r') ? ch : ' '; i++; } continue; }
+      if (inString) { result += ch; if (escaped) { escaped = false; } else if (ch === '\\') { escaped = true; } else if (ch === quote) { inString = false; } i++; continue; }
+      if (ch === '"' || ch === "'") { inString = true; quote = ch; result += ch; i++; continue; }
+      if (ch === '/' && next === '/') { lineComment = true; result += '  '; i += 2; continue; }
+      if (ch === '/' && next === '*') { blockComment = true; result += '  '; i += 2; continue; }
+      if (ch === ',') { var j = i + 1; while (j < n && /\s/.test(text.charAt(j))) { j++; } if (text.charAt(j) === '}' || text.charAt(j) === ']') { i++; continue; } }
+      result += ch; i++;
+    }
+    return JSON.parse(result);
+  }
+  function showModel(role, model) {
+    var cell = document.getElementById('cur-' + role);
+    if (cell) {
+      if (model) { cell.textContent = model; cell.className = ''; }
+      else { cell.textContent = PLACEHOLDER; cell.className = 'unknown'; }
+    }
+    markAvailability(role);
+  }
+  function readConfig(file) {
+    status.textContent = ''; status.className = ''; out.value = '';
+    var reader = new FileReader();
+    reader.onload = function () {
+      var data;
+      try { data = toJson(String(reader.result)); }
+      catch (err) {
+        current = {}; ROLES.forEach(function (role) { showModel(role, null); });
+        status.textContent = 'Niepoprawny plik JSONC: ' + err.message; status.className = 'err'; return;
+      }
+      var agents = (data && typeof data.agents === 'object' && data.agents) ? data.agents : {};
+      ROLES.forEach(function (role) {
+        var block = agents[role];
+        var model = (block && typeof block.model === 'string' && block.model.length) ? block.model : null;
+        current[role] = model; showModel(role, model);
+      });
+      renderRolesTable();
+      refreshCtxModels();
+      status.textContent = 'Wczytano: ' + file.name + ' (' + ROLES.length + ' rol)';
+    };
+    reader.onerror = function () { status.textContent = 'Nie udalo sie odczytac pliku: ' + file.name; status.className = 'err'; };
+    reader.readAsText(file, 'utf-8');
+  }
+  function selectedModel(role) {
+    var typed = (document.getElementById('new-' + role).value || '').trim();
+    return typed || current[role] || '';
+  }
+  function parseFallbacks(role) {
+    var raw = (document.getElementById('fb-' + role).value || '').trim();
+    if (!raw) { return []; }
+    return raw.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  function generate() {
+    var lines = ROLES.map(function (role) {
+      var model = selectedModel(role);
+      if (!model) { markAvailability(role); return 'tools/set-models --set ' + role + ' ' + PLACEHOLDER; }
+      markAvailability(role);
+      return 'tools/set-models --set ' + role + ' ' + model;
+    });
+    out.value = lines.join('\n');
+    status.textContent = 'Wygenerowano ' + lines.length + ' polecen. Skopiuj i wklej recznie.'; status.className = '';
+  }
+  function generatePolicy() {
+    var lines = ['# Fragment do recznego wklejenia do ops/models-policy.yaml (nie zapis automatyczny)', 'roles:'];
+    ROLES.forEach(function (role) {
+      var model = selectedModel(role) || PLACEHOLDER;
+      var fbs = parseFallbacks(role);
+      lines.push('  ' + role + ':');
+      lines.push('    provider_model: "' + model + '"');
+      if (fbs.length) {
+        lines.push('    fallback:');
+        fbs.forEach(function (fb) { lines.push('      - provider_model: "' + fb + '"'); });
+      } else {
+        lines.push('    fallback: []');
+      }
+      markAvailability(role);
+    });
+    out.value = lines.join('\n');
+    status.textContent = 'Wygenerowano fragment models-policy (reczne wklejenie).'; status.className = '';
+  }
+  function loadModels() {
+    var raw = (document.getElementById('modelsIn').value || '').trim();
+    var outList = [];
+    if (!raw) { available = []; modelItems = []; refreshSelects(); renderModelsByTier(); document.getElementById('modelsStatus').textContent = 'Brak danych.'; return; }
+    try {
+      var parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        parsed.forEach(function (x) {
+          if (typeof x === 'string') { outList.push(x.trim()); }
+          else if (x && typeof x === 'object') {
+            var v = x.provider_model || x.model || x.id || (x.provider && x.model ? (x.provider + '/' + x.model) : null);
+            if (v) { outList.push(String(v).trim()); }
+          }
+        });
+      } else if (parsed && typeof parsed === 'object' && Array.isArray(parsed.models)) {
+        parsed.models.forEach(function (x) { var v = typeof x === 'string' ? x : (x && (x.provider_model || x.model || x.id)); if (v) { outList.push(String(v).trim()); } });
+      }
+    } catch (e) {
+      raw.split(/\r?\n/).forEach(function (line) {
+        var s = line.trim(); if (!s || s.charAt(0) === '#') { return; }
+        if (s.indexOf('/') > 0) { outList.push(s.split(/\s+/)[0]); }
+      });
+    }
+    var seen = {};
+    available = outList.filter(function (m) { if (!m || seen[m]) { return false; } seen[m] = true; return true; });
+    modelItems = available.map(function (id) {
+      var free = String(id).toLowerCase().indexOf('free') >= 0;
+      return { id: id, name: id.split('/').slice(-1)[0], tier: free ? 'free' : 'unknown', input_per_1m: free ? 0 : null, output_per_1m: free ? 0 : null };
+    });
+    refreshSelects();
+    renderModelsByTier();
+    var ms = document.getElementById('modelsStatus');
+    ms.className = available.length ? 'ok' : 'warn';
+    ms.textContent = available.length ? ('Wczytano modeli: ' + available.length + '. To tylko lista, nie dowod quota.') : 'Nie znaleziono modeli. Pozostaje reczne wpisanie (unknown).';
+  }
+  function renderModelsByTier() {
+    var container = document.getElementById('modelsByTier');
+    if (!container) return;
+    container.innerHTML = '';
+    ['free', 'paid', 'unknown'].forEach(function (tier) {
+      var items = modelItems.filter(function (it) { return (it.tier || 'unknown') === tier; });
+      if (!items.length) return;
+      var h = document.createElement('h3');
+      h.textContent = tierLabel(tier) + ' (' + items.length + ')';
+      h.className = tierClass(tier);
+      container.appendChild(h);
+      var table = document.createElement('table');
+      table.innerHTML = '<thead><tr><th>Model</th><th>Cena in / 1M</th><th>Cena out / 1M</th></tr></thead>';
+      var tbody = document.createElement('tbody');
+      items.forEach(function (it) {
+        var tr = document.createElement('tr');
+        var inp = it.input_per_1m == null ? '?' : ('$' + it.input_per_1m);
+        var outp = it.output_per_1m == null ? '?' : ('$' + it.output_per_1m);
+        tr.innerHTML = '<td class="role"></td><td></td><td></td>';
+        tr.cells[0].textContent = it.id;
+        tr.cells[1].textContent = (it.tier === 'free') ? 'FREE' : inp;
+        tr.cells[2].textContent = (it.tier === 'free') ? 'FREE' : outp;
+        tbody.appendChild(tr);
+      });
+      table.appendChild(tbody);
+      container.appendChild(table);
+    });
+    var cs = document.getElementById('catalogStatus');
+    if (cs && catalogMeta) {
+      cs.textContent = 'Snapshot cen: ostatnia aktualizacja = ' + (catalogMeta.updated_at || 'brak') + ' | zrodlo: ' + (catalogMeta.source || 'brak');
+    }
+  }
+  function renderWatch(report) {
+    var lines = [];
+    lines.push('tool: ' + esc(report.tool) + '  mode: ' + esc(report.mode));
+    lines.push('applied: ' + JSON.stringify(report.applied || []));
+    if (report.note) { lines.push('note: ' + esc(report.note)); }
+    var wl = report.availability_whitelist || null;
+    if (wl) {
+      lines.push('');
+      lines.push('Whitelist dostepnosci/quota (kontrola kosztow):');
+      lines.push('- enabled=' + esc(wl.enabled) + ' allow_unlisted=' + esc(wl.allow_unlisted) + ' models=' + esc((wl.models || []).join(', ') || '(pusta)'));
+      if (wl.note) { lines.push('- note: ' + esc(wl.note)); }
+      if (wl.cost_warning) { lines.push('- ostrzezenie: ' + esc(wl.cost_warning)); }
+    }
+    if (report.availability_note) { lines.push('availability_note: ' + esc(report.availability_note)); }
+    if (report.availability_skipped_not_in_whitelist && report.availability_skipped_not_in_whitelist.length) {
+      lines.push('Pominiete (poza whitelist): ' + esc(report.availability_skipped_not_in_whitelist.join(', ')));
+    }
+    var av = report.availability || [];
+    if (av.length) {
+      lines.push('');
+      lines.push('Dostepnosc (wynik = raport, NIE gwarancja; quota zwykle unknown):');
+      av.forEach(function (a) {
+        lines.push('- ' + esc(a.provider_model) + ' => available=' + esc(a.available) + ' quota=' + esc(a.quota) + ' checked=' + esc(a.checked) + ' source=' + esc(a.source) + ' (' + esc(a.note) + ')');
+      });
+    }
+    var findings = (report.analysis && report.analysis.findings) || [];
+    lines.push('');
+    lines.push('Findings: ' + findings.length);
+    findings.forEach(function (f, i) {
+      lines.push((i + 1) + '. kind=' + esc(f.kind) + ' session=' + esc(f.session_id) + ' role=' + esc(f.role) + ' parent=' + esc(f.parent_id) + ' target_session=' + esc(f.target_session) + ' action=' + esc(f.proposed_action) + ' age_s=' + esc(f.age_seconds));
+    });
+    if (report.cli) {
+      lines.push('');
+      lines.push('CLI: found=' + esc(report.cli.cli_found) + ' ok=' + esc(report.cli.cli_ok) + ' version=' + esc(report.cli.cli_version) + ' (' + esc(report.cli.note) + ')');
+    }
+    document.getElementById('watchOut').textContent = lines.join('\n');
+    var ws = document.getElementById('watchStatus');
+    ws.className = findings.length ? 'warn' : 'ok';
+    var parts = [];
+    parts.push(findings.length ? ('Wykryto findings: ' + findings.length + '. Sprawdz target_session.') : 'Brak findings.');
+    if (wl) { parts.push('Whitelist dostepnosci: ' + (wl.enabled ? 'WLACZONA' : 'wylaczona (domyslnie ostroznie)') + '.'); }
+    parts.push('Raport-only; to nie dowodzi braku problemu poza raportem.');
+    ws.textContent = parts.join(' ');
+  }
+  function loadWatch() {
+    var raw = (document.getElementById('watchIn').value || '').trim();
+    var ws = document.getElementById('watchStatus');
+    if (!raw) { ws.textContent = 'Brak JSON.'; ws.className = 'warn'; return; }
+    try {
+      var report = JSON.parse(raw);
+      renderWatch(report);
+    } catch (e) {
+      ws.textContent = 'Niepoprawny JSON raportu: ' + e.message; ws.className = 'err';
+      document.getElementById('watchOut').textContent = '(blad parsowania)';
+    }
+  }
+
+  // --- API mode ---
+  var apiToken = window.__PANEL_TOKEN__ || '';
+  var apiEnabled = !!window.__PANEL_API__ && !!apiToken;
+  var apiRoleSel = document.getElementById('apiRole');
+  var apiFallbackSel = document.getElementById('apiFallback');
+  var apiActionStatus = document.getElementById('apiActionStatus');
+  var apiActionOut = document.getElementById('apiActionOut');
+  var lastStatus = null;
+  var contextProfiles = null;
+
+  function setApiStatus(msg, cls) {
+    apiActionStatus.textContent = msg || '';
+    apiActionStatus.className = 'small ' + (cls || '');
+  }
+  function showApiOut(obj) {
+    apiActionOut.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+  }
+  function apiHeaders(json) {
+    var h = { 'X-Panel-Token': apiToken };
+    if (json) { h['Content-Type'] = 'application/json'; }
+    return h;
+  }
+  function apiFetch(path, opts) {
+    if (!apiEnabled) { return Promise.reject(new Error('API niedostepne (uruchom przez tools/panel.py)')); }
+    opts = opts || {};
+    opts.headers = Object.assign({}, apiHeaders(!!opts.body), opts.headers || {});
+    return fetch(path, opts).then(function (r) {
+      return r.text().then(function (t) {
+        var data = null;
+        try { data = JSON.parse(t); } catch (e) { data = { ok: false, error: 'invalid json', raw: t }; }
+        if (!r.ok) {
+          var err = new Error((data && data.error) || ('HTTP ' + r.status));
+          err.data = data; err.status = r.status; throw err;
+        }
+        return data;
+      });
+    });
+  }
+  function updateApiModeUi() {
+    var t = document.getElementById('apiModeText');
+    var d = document.getElementById('apiModeDetail');
+    if (apiEnabled) {
+      t.textContent = 'aktywny (lokalny panel.py, token sesji)';
+      t.className = 'ok';
+      d.textContent = 'Akcje API dzialaja na localhost. Mutacje wymagaja potwierdzenia i zmieniaja repo przez allowliste.';
+    } else {
+      t.textContent = 'offline (brak lokalnego serwera panelu)';
+      t.className = 'warn';
+      d.textContent = 'Uruchom: py -3 tools/panel.py (127.0.0.1, port z OS, auto-open). Tryb reczny nadal dziala.';
+    }
+  }
+  function initApiRoleSelect() {
+    if (!apiRoleSel) { return; }
+    apiRoleSel.innerHTML = '';
+    ROLES.forEach(function (role) {
+      var o = document.createElement('option'); o.value = role; o.textContent = role; apiRoleSel.appendChild(o);
+    });
+    apiRoleSel.addEventListener('change', function () { syncFallbackSelect(); syncModelInputFromRole(); updateCurrentModelInfo(); });
+  }
+  function syncModelInputFromRole() {
+    var role = apiRoleSel ? apiRoleSel.value : '';
+    var inp = document.getElementById('apiModel');
+    if (!role || !inp) { return; }
+    var cur = (lastStatus && lastStatus.roles && lastStatus.roles[role] && lastStatus.roles[role].model) || current[role] || '';
+    if (cur && cur !== PLACEHOLDER) { inp.value = cur; }
+  }
+  function syncFallbackSelect() {
+    if (!apiFallbackSel) { return; }
+    var role = apiRoleSel ? apiRoleSel.value : '';
+    var prev = apiFallbackSel.value;
+    apiFallbackSel.innerHTML = '<option value="">(fallback z policy)</option>';
+    var fbs = (lastStatus && lastStatus.roles && lastStatus.roles[role] && lastStatus.roles[role].fallbacks) || [];
+    fbs.forEach(function (m) {
+      var o = document.createElement('option'); o.value = m; o.textContent = m; apiFallbackSel.appendChild(o);
+    });
+    if (prev && fbs.indexOf(prev) >= 0) { apiFallbackSel.value = prev; }
+  }
+  function updateCurrentModelInfo() {
+    var role = apiRoleSel ? apiRoleSel.value : '';
+    var info = (lastStatus && lastStatus.roles && lastStatus.roles[role]) || {};
+    var cur = info.model || current[role] || '(brak)';
+    var fbs = info.fallbacks || [];
+    var el = document.getElementById('currentModelInfo');
+    if (el) { el.textContent = 'Aktualny model: ' + cur + ' | Fallbacki: ' + (fbs.length ? fbs.join(', ') : '(brak)'); }
+  }
+  function renderRolesTable() {
+    var tbody = document.getElementById('rolesTable');
+    if (!tbody) return;
+    tbody.innerHTML = '';
+    ROLES.forEach(function (role) {
+      var info = (lastStatus && lastStatus.roles && lastStatus.roles[role]) || {};
+      var tr = document.createElement('tr');
+      tr.innerHTML = '<td class="role"></td><td></td><td></td>';
+      tr.cells[0].textContent = role;
+      tr.cells[1].textContent = info.model || current[role] || PLACEHOLDER;
+      tr.cells[2].textContent = (info.fallbacks && info.fallbacks.length) ? info.fallbacks.join(', ') : '(brak)';
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderWhitelist(wl) {
+    var el = document.getElementById('wlStatus');
+    var ml = document.getElementById('wlModels');
+    if (!el) { return; }
+    if (!wl) { el.textContent = 'brak danych (odswiez status API)'; el.className = 'warn'; if (ml) ml.textContent=''; return; }
+    var enabled = !!wl.enabled;
+    el.textContent = (enabled ? 'WLACZONA' : 'WYLACZONA (domyslnie ostroznie)') + (wl.allow_unlisted ? ' [allow_unlisted=true]' : '') + (wl.exists === false ? ' (plik brak)' : '');
+    el.className = enabled ? 'warn' : 'ok';
+    if (ml) {
+      var models = (wl.models || []);
+      ml.textContent = 'Modele na whitelist: ' + (models.length ? models.join(', ') : '(pusta - brak checkow dostepnosci)') + '. ' + (wl.note || '') + ' | ' + (wl.cost_warning || '');
+    }
+    var en = document.getElementById('wlEnabled');
+    var au = document.getElementById('wlAllowUnlisted');
+    if (en) en.checked = enabled;
+    if (au) au.checked = !!wl.allow_unlisted;
+    var list = document.getElementById('wlCheckboxList');
+    if (list) {
+      list.innerHTML = '';
+      var allModels = available || [];
+      var wlModels = wl.models || [];
+      allModels.forEach(function(m){
+        var lbl = document.createElement('label');
+        lbl.style.display = 'block';
+        var cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.value = m;
+        cb.checked = wlModels.indexOf(m) >= 0;
+        cb.className = 'wl-cb';
+        lbl.appendChild(cb);
+        lbl.appendChild(document.createTextNode(' ' + m));
+        list.appendChild(lbl);
+      });
+    }
+  }
+
+  function applyStatusToUi(data) {
+    lastStatus = data;
+    var roles = (data && data.roles) || {};
+    ROLES.forEach(function (role) {
+      var info = roles[role] || {};
+      var model = info.model || null;
+      current[role] = model;
+      showModel(role, model);
+      var fbInput = document.getElementById('fb-' + role);
+      if (fbInput && !fbInput.value && info.fallbacks && info.fallbacks.length) {
+        fbInput.value = info.fallbacks.join(', ');
+      }
+    });
+    syncFallbackSelect();
+    syncModelInputFromRole();
+    updateCurrentModelInfo();
+    renderRolesTable();
+    refreshCtxModels();
+    renderWhitelist(data && data.watch_whitelist);
+    apiFetch('/api/activity').then(function(ad){
+      var a = ad.activity || {};
+      var counts = a.counts || {};
+      var st = document.getElementById('activityStatus');
+      var cl = document.getElementById('activityCounts');
+      var ls = document.getElementById('activityList');
+      if (st) { st.textContent = a.exists ? ('plik: ' + (a.path||'')) : 'brak pliku activity.jsonl'; st.className = a.exists ? 'ok' : 'warn'; }
+      if (cl) { cl.textContent = 'running=' + (counts.running||0) + '  done=' + (counts.done||0) + '  hung=' + (counts.hung||0) + '  exhausted=' + (counts.exhausted||0) + '  blocked=' + (counts.blocked||0); }
+      if (ls && a.sessions && a.sessions.length) {
+        ls.innerHTML = '';
+        a.sessions.forEach(function(ses){
+          var div = document.createElement('div');
+          div.textContent = ses.session_id + ' [' + ses.state + '] ' + (ses.role||'') + ' ' + (ses.model||'') + (ses.parent_id ? ' (parent: ' + ses.parent_id + ')' : '');
+          div.className = ses.state === 'exhausted' ? 'err' : (ses.state === 'hung' ? 'warn' : 'small');
+          ls.appendChild(div);
+        });
+      } else if (ls) { ls.textContent = '(brak sesji w activity.jsonl)'; }
+    }).catch(function(){});
+    var meta = [];
+    if (data && data.branch) { meta.push('branch=' + data.branch); }
+    if (data && data.head) { meta.push('head=' + data.head); }
+    status.textContent = 'Status z API odswiezony.' + (meta.length ? ' (' + meta.join(', ') + ')' : '') + ' Lista modeli != weryfikacja dostepnosci/quota.';
+    status.className = 'ok';
+  }
+  function refreshStatusApi() {
+    setApiStatus('Odswiezam status...', '');
+    apiFetch('/api/status').then(function (data) {
+      applyStatusToUi(data);
+      setApiStatus('Status odswiezony.', 'ok');
+      showApiOut({ ok: true, branch: data.branch, head: data.head, roles: data.roles });
+    }).catch(function (e) {
+      setApiStatus('Blad odswiezania: ' + e.message, 'err');
+      showApiOut(e.data || { ok: false, error: e.message });
+    });
+  }
+  function fetchModelsApi() {
+    var ms = document.getElementById('modelsStatus');
+    ms.textContent = 'Pobieram modele przez API...'; ms.className = '';
+    apiFetch('/api/models').then(function (data) {
+      available = (data.models || []).filter(function (m) { return !!m; });
+      modelItems = Array.isArray(data.items) ? data.items : available.map(function(id){
+        var free = String(id).toLowerCase().indexOf('free') >= 0;
+        return {id:id, name:id.split('/').slice(-1)[0], tier: free?'free':'unknown', input_per_1m: free?0:null, output_per_1m: free?0:null};
+      });
+      catalogMeta = {updated_at: data.catalog_updated_at || null, source: data.catalog_source || null, exists: data.catalog_exists};
+      refreshSelects();
+      renderModelsByTier();
+      renderWhitelist(data && data.watch_whitelist);
+      var cs = document.getElementById('catalogStatus');
+      if (cs && catalogMeta) { cs.textContent = 'Snapshot cen: ostatnia aktualizacja = ' + (catalogMeta.updated_at || 'brak') + ' | zrodlo: ' + (catalogMeta.source || 'brak'); }
+      ms.className = data.ok && available.length ? 'ok' : 'warn';
+      ms.textContent = (data.ok ? ('Pobrano modeli: ' + available.length + ' (zrodlo: ' + esc(data.source) + '). ') : 'Nie pobrano modeli. ')
+        + (data.note || '');
+      document.getElementById('modelsIn').value = available.join('\n');
+      setApiStatus('Modele pobrane przez API.', data.ok ? 'ok' : 'warn');
+      showApiOut(data);
+    }).catch(function (e) {
+      ms.textContent = 'Blad pobierania modeli: ' + e.message; ms.className = 'err';
+      setApiStatus('Blad modeli: ' + e.message, 'err');
+      showApiOut(e.data || { ok: false, error: e.message });
+    });
+  }
+
+  function probeModelsApi() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    var cbs = document.querySelectorAll('#probeCheckboxList input[type="checkbox"]');
+    var all = [];
+    var selected = [];
+    cbs.forEach(function(cb){ all.push(cb.value); if (cb.checked) selected.push(cb.value); });
+    if (!all.length) { setApiStatus('Brak modeli do probe. Pobierz modele.', 'err'); return; }
+    if (!selected.length) { setApiStatus('Zaznacz co najmniej jeden model (whitelist kontroluje koszt).', 'err'); return; }
+    if (!window.confirm('Sprawdz dostepnosc (probe): uruchomi opencode run dla ' + selected.length + ' modeli. Tworzy sesje i zuzywa tokeny (koszt). Kontynuowac?')) return;
+    var ps = document.getElementById('probeStatus');
+    var po = document.getElementById('probeOut');
+    if (ps) { ps.textContent = 'Probe w toku (' + selected.length + ' modeli)...'; ps.className=''; }
+    if (po) { po.textContent = 'Probe w toku...'; }
+    setApiStatus('Probe limitow...', '');
+    apiFetch('/api/probe-models', {method:'POST', body: JSON.stringify({models: selected, confirm: true})}).then(function(data){
+      var skipped = (data.skipped_not_in_whitelist || []).slice();
+      var lines = [];
+      lines.push('Probe: ' + data.probed + ' modeli, OK=' + data.ok_count + ', wyczerpane=' + (data.exhausted||[]).length + ', pominietych=' + skipped.length);
+      if (data.exhausted && data.exhausted.length) {
+        lines.push('WYCZERPANE LIMITY: ' + data.exhausted.join(', '));
+      }
+      lines.push('');
+      lines.push('WYNIKI:');
+      (data.results||[]).forEach(function(r){
+        var label = r.ok ? '✅ OK' : (String(r.status||'').indexOf('LIMIT')>=0 ? '❌ LIMIT WYCZERPANY' : ('❌ ' + (r.status||'BLAD')));
+        lines.push('- ' + r.model + ' => ' + label + (r.detail ? ' (' + r.detail + ')' : '') + (r.cost!=null ? ' cost=' + r.cost : ''));
+      });
+      skipped.forEach(function(m){
+        lines.push('- ' + m + ' => ⏭️ pominiety (pominięty)');
+      });
+      lines.push('');
+      lines.push(data.note || '');
+      if (po) { po.textContent = lines.join('\n'); }
+      if (ps) { ps.textContent = 'Probe zakonczony: OK=' + data.ok_count + '/' + data.probed; ps.className = data.ok_count===data.probed ? 'ok' : 'warn'; }
+      setApiStatus('Probe zakonczony.', 'ok');
+    }).catch(function(e){
+      if (ps) { ps.textContent = 'Blad probe: ' + e.message; ps.className='err'; }
+      setApiStatus('Blad probe: ' + e.message, 'err');
+    });
+  }
+
+  function selectProbeWhitelist() {
+    if (!lastStatus || !lastStatus.watch_whitelist) { setApiStatus('Brak danych whitelisty – odswiez status API.', 'warn'); return; }
+    var models = (lastStatus.watch_whitelist.models) || [];
+    var cbs = document.querySelectorAll('#probeCheckboxList input[type="checkbox"]');
+    var selected = 0;
+    cbs.forEach(function (cb) { cb.checked = models.indexOf(cb.value) >= 0; if (cb.checked) { selected++; } });
+    if (!models.length) { setApiStatus('Whitelist pusta – dodaj modele w sekcji C.', 'warn'); }
+    else { setApiStatus('Zaznaczono z whitelisty: ' + selected + '.', 'ok'); }
+  }
+
+  function saveWhitelistApi() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    if (!window.confirm('Zapisac whitelistę (zmieni ops/models-watch-whitelist.yaml)?')) return;
+    var en = document.getElementById('wlEnabled');
+    var au = document.getElementById('wlAllowUnlisted');
+    var cbs = document.querySelectorAll('#wlCheckboxList input[type="checkbox"]');
+    var models = [];
+    cbs.forEach(function(cb){ if (cb.checked) models.push(cb.value); });
+    var st = document.getElementById('wlSaveStatus');
+    if (st) { st.textContent = 'Zapisuje...'; st.className=''; }
+    apiFetch('/api/watch-whitelist', {method:'POST', body: JSON.stringify({enabled: !!(en&&en.checked), allow_unlisted: !!(au&&au.checked), models: models, confirm: true})}).then(function(data){
+      if (st) { st.textContent = data.note || ('Zapisano. Modele: ' + data.count); st.className='ok'; }
+      setApiStatus('Whitelist zapisana.', 'ok');
+      refreshStatusApi();
+    }).catch(function(e){
+      if (st) { st.textContent = 'Blad zapisu: ' + e.message; st.className='err'; }
+      setApiStatus('Blad zapisu whitelisty: ' + e.message, 'err');
+    });
+  }
+  function loadContextProfiles() {
+    if (!apiEnabled) { return; }
+    apiFetch('/api/context-profiles').then(function (data) {
+      contextProfiles = data.profiles || {};
+      syncCtxForm();
+    }).catch(function (e) {
+      var st = document.getElementById('ctxStatus');
+      if (st) { st.className = 'small err'; st.textContent = 'Profil: ' + e.message; }
+    });
+  }
+  function syncCtxForm() {
+    var model = (document.getElementById('ctxModel') || {}).value || '';
+    var pm = (contextProfiles && contextProfiles.per_model) || {};
+    var entry = pm[model] || {};
+    var ids = { soft_percent: 'ctxSoft', hard_percent: 'ctxHard' };
+    Object.keys(ids).forEach(function (key) {
+      var node = document.getElementById(ids[key]);
+      if (node) { node.value = entry[key] == null ? '' : entry[key]; }
+    });
+    var st = document.getElementById('ctxStatus');
+    if (st) {
+      st.className = 'small';
+      st.textContent = !model ? '' : (Object.keys(entry).length ? 'Nadpisania: ' + JSON.stringify(entry) : 'Brak nadpisań – dziedziczy defaults.');
+    }
+  }
+  function resetCtxProfile() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    var model = document.getElementById('ctxModel').value;
+    if (!model) { setApiStatus('Wybierz model.', 'err'); return; }
+    if (!window.confirm('Usunac nadpisania profilu kontekstu dla ' + model + '?')) { return; }
+    apiFetch('/api/context-profiles', { method: 'POST', body: JSON.stringify({ model: model, reset: true, confirm: true }) }).then(function () {
+      setApiStatus('Nadpisania profilu usuniete.', 'ok');
+      loadContextProfiles();
+    }).catch(function (e) { setApiStatus('Blad resetu profilu: ' + e.message, 'err'); });
+  }
+  function saveCtxProfile() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    var model = document.getElementById('ctxModel').value;
+    if (!model) { setApiStatus('Wybierz model.', 'err'); return; }
+    var payload = { model: model, confirm: true };
+    [['soft_percent', 'ctxSoft'], ['hard_percent', 'ctxHard']].forEach(function (pair) {
+      var raw = document.getElementById(pair[1]).value;
+      if (raw !== '') { payload[pair[0]] = Number(raw); }
+    });
+    if (!window.confirm('Zapisac profil kontekstu dla ' + model + '? Zmieni ops/models/context-profiles.json.')) { return; }
+    apiFetch('/api/context-profiles', { method: 'POST', body: JSON.stringify(payload) }).then(function (data) {
+      var st = document.getElementById('ctxStatus');
+      if (st) { st.className = 'small ok'; st.textContent = 'Zapisano: ' + JSON.stringify(data.profile); }
+      setApiStatus('Profil kontekstu zapisany.', 'ok');
+      loadContextProfiles();
+    }).catch(function (e) {
+      var st = document.getElementById('ctxStatus');
+      if (st) { st.className = 'small err'; st.textContent = 'Blad: ' + e.message; }
+      setApiStatus('Blad profilu: ' + e.message, 'err');
+    });
+  }
+  function runWatchdogApi() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    if (!window.confirm('Uruchomic watchdog (allowlista, read-only raport) przez lokalne API?')) { return; }
+    var ws = document.getElementById('watchStatus');
+    ws.textContent = 'Uruchamiam watchdog...'; ws.className = '';
+    apiFetch('/api/watchdog', { method: 'POST', body: JSON.stringify({}) }).then(function (data) {
+      var report = data.report || null;
+      if (report) { renderWatch(report); }
+      else {
+        ws.textContent = data.ok ? 'Watchdog zakonczony (brak JSON raportu w stdout).' : 'Watchdog blad.';
+        ws.className = data.ok ? 'warn' : 'err';
+        document.getElementById('watchOut').textContent = (data.stdout || '') + (data.stderr ? ('\n[stderr]\n' + data.stderr) : '');
+      }
+      setApiStatus('Watchdog uruchomiony przez API.', data.ok ? 'ok' : 'warn');
+      showApiOut(data.report || { ok: data.ok, returncode: data.returncode, stderr: data.stderr });
+    }).catch(function (e) {
+      ws.textContent = 'Blad watchdog: ' + e.message; ws.className = 'err';
+      setApiStatus('Blad watchdog: ' + e.message, 'err');
+      showApiOut(e.data || { ok: false, error: e.message });
+    });
+  }
+  function setModelApi() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    var role = apiRoleSel.value;
+    var model = (document.getElementById('apiModel').value || '').trim();
+    if (!role) { setApiStatus('Wybierz role.', 'err'); return; }
+    if (!model) { setApiStatus('Podaj model.', 'err'); return; }
+    if (!window.confirm('Potwierdz mutacje: ustawic model roli ' + role + ' na ' + model + ' ? (zmieni opencode.jsonc przez tools/set-models.py)')) { return; }
+    setApiStatus('Ustawiam model...', '');
+    apiFetch('/api/set-model', { method: 'POST', body: JSON.stringify({ role: role, model: model, confirm: true }) }).then(function (data) {
+      setApiStatus('Ustawiono model: ' + role + ' -> ' + data.model, 'ok');
+      showApiOut(data);
+      refreshStatusApi();
+    }).catch(function (e) {
+      setApiStatus('Blad ustawiania modelu: ' + e.message, 'err');
+      showApiOut(e.data || { ok: false, error: e.message });
+    });
+  }
+  function addFallbackApi() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    var role = apiRoleSel.value;
+    var model = (document.getElementById('apiModel').value || '').trim();
+    if (!role) { setApiStatus('Wybierz role.', 'err'); return; }
+    if (!model) { setApiStatus('Podaj model.', 'err'); return; }
+    if (!window.confirm('Potwierdz mutacje: dodac fallback dla ' + role + ' -> ' + model + ' ? (zmieni ops/models-policy.yaml)')) { return; }
+    setApiStatus('Dodaje fallback...', '');
+    apiFetch('/api/add-fallback', { method: 'POST', body: JSON.stringify({ role: role, model: model, confirm: true }) }).then(function (data) {
+      setApiStatus(data.note || ('Dodano fallback: ' + role + ' -> ' + model), 'ok');
+      showApiOut(data);
+      refreshStatusApi();
+    }).catch(function (e) {
+      setApiStatus('Blad dodawania fallbacku: ' + e.message, 'err');
+      showApiOut(e.data || { ok: false, error: e.message });
+    });
+  }
+  function applyFallbackApi() {
+    if (!apiEnabled) { setApiStatus('API niedostepne.', 'err'); return; }
+    var role = apiRoleSel.value;
+    var model = (apiFallbackSel.value || '').trim() || (document.getElementById('apiModel').value || '').trim();
+    if (!role) { setApiStatus('Wybierz role.', 'err'); return; }
+    if (!model) { setApiStatus('Wybierz fallback z listy albo podaj model.', 'err'); return; }
+    if (!window.confirm('Potwierdz mutacje: zastosowac fallback dla ' + role + ' -> ustawic model ' + model + ' ? (zmieni opencode.jsonc przez tools/set-models.py)')) { return; }
+    setApiStatus('Stosuje fallback...', '');
+    apiFetch('/api/apply-fallback', { method: 'POST', body: JSON.stringify({ role: role, model: model, confirm: true }) }).then(function (data) {
+      setApiStatus('Fallback zastosowany: ' + role + ' -> ' + data.model, 'ok');
+      showApiOut(data);
+      refreshStatusApi();
+    }).catch(function (e) {
+      setApiStatus('Blad fallback: ' + e.message, 'err');
+      showApiOut(e.data || { ok: false, error: e.message });
+    });
+  }
+
+  // --- pula workerow + widoki read-only (V3.0) ---
+  function loadPoolApi() {
+    if (!apiEnabled) { return; }
+    apiFetch('/api/worker-pool').then(function (data) {
+      var pool = data.pool || {};
+      var allow = (pool.provider_allowlist || []).join(', ');
+      var st = document.getElementById('poolStatus');
+      if (st) { st.textContent = 'provider_allowlist: ' + (allow || '<brak>') + ' | modeli: ' + ((pool.models || []).length); }
+      var tb = document.getElementById('poolRows');
+      if (!tb) { return; }
+      tb.innerHTML = '';
+      (pool.models || []).forEach(function (entry) {
+        var tr = document.createElement('tr');
+        var td1 = document.createElement('td'); td1.textContent = entry.provider_model;
+        var td2 = document.createElement('td');
+        var inp = document.createElement('input'); inp.type = 'text'; inp.value = entry.description || ''; inp.style.minWidth = '20rem';
+        td2.appendChild(inp);
+        var td3 = document.createElement('td');
+        var save = document.createElement('button'); save.type = 'button'; save.textContent = 'Zapisz opis';
+        save.addEventListener('click', function () { poolAction({ action: 'desc', model: entry.provider_model, description: inp.value }); });
+        var rm = document.createElement('button'); rm.type = 'button'; rm.textContent = 'Usuń';
+        rm.addEventListener('click', function () { poolAction({ action: 'remove', model: entry.provider_model }); });
+        td3.appendChild(save); td3.appendChild(document.createTextNode(' ')); td3.appendChild(rm);
+        tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3);
+        tb.appendChild(tr);
+      });
+    }).catch(function (e) {
+      var st = document.getElementById('poolStatus');
+      if (st) { st.textContent = 'Błąd puli: ' + e.message; st.className = 'small err'; }
+    });
+  }
+  function poolAction(payload) {
+    if (!window.confirm('Zmiana puli workerów: ' + payload.action + ' ' + payload.model + '. Kontynuować?')) { return; }
+    payload.confirm = true;
+    var st = document.getElementById('poolActionStatus');
+    apiFetch('/api/worker-pool', { method: 'POST', body: JSON.stringify(payload) }).then(function (data) {
+      if (st) { st.textContent = 'OK: ' + data.action + ' ' + data.model; st.className = 'small ok'; }
+      loadPoolApi();
+    }).catch(function (e) {
+      if (st) { st.textContent = 'Błąd: ' + e.message; st.className = 'small err'; }
+    });
+  }
+  function addPoolApi() {
+    var model = ((document.getElementById('poolModel') || {}).value || '').trim();
+    var desc = ((document.getElementById('poolDesc') || {}).value || '').trim();
+    var st = document.getElementById('poolActionStatus');
+    if (!model) { if (st) { st.textContent = 'Podaj model.'; } return; }
+    poolAction({ action: 'add', model: model, description: desc });
+  }
+  function adviseRotationApi() {
+    var model = ((document.getElementById('rotModel') || {}).value || '').trim();
+    var steps = (document.getElementById('rotSteps') || {}).value || '0';
+    var ctx = (document.getElementById('rotContext') || {}).value || '';
+    var out = document.getElementById('rotOut');
+    if (!model) { if (out) { out.textContent = 'Podaj model.'; } return; }
+    var url = '/api/rotation?model=' + encodeURIComponent(model) + '&steps=' + encodeURIComponent(steps);
+    if (ctx !== '') { url += '&context=' + encodeURIComponent(ctx); }
+    apiFetch(url).then(function (data) {
+      if (out) { out.textContent = JSON.stringify(data.advice || data, null, 2); }
+    }).catch(function (e) {
+      if (out) { out.textContent = 'Błąd: ' + e.message; }
+    });
+  }
+  function loadCostApi() {
+    if (!apiEnabled) { return; }
+    apiFetch('/api/cost').then(function (data) {
+      document.getElementById('costView').textContent = JSON.stringify({ count: data.count, summary: data.summary }, null, 2);
+    }).catch(function (e) {
+      document.getElementById('costView').textContent = 'Błąd: ' + e.message;
+    });
+  }
+  function loadStateApi() {
+    if (!apiEnabled) { return; }
+    apiFetch('/api/state').then(function (data) {
+      document.getElementById('stateOut').textContent = ((data.focus || []).join('\n') || '(brak focus)') + '\n\n' + (data.state_md || '');
+    }).catch(function (e) {
+      document.getElementById('stateOut').textContent = 'Błąd: ' + e.message;
+    });
+  }
+
+  // wire
+  document.getElementById('cfg').addEventListener('change', function (e) { var file = e.target.files && e.target.files[0]; if (file) { readConfig(file); } });
+  document.getElementById('gen').addEventListener('click', generate);
+  document.getElementById('genPolicy').addEventListener('click', generatePolicy);
+  document.getElementById('loadModels').addEventListener('click', loadModels);
+  document.getElementById('loadWatch').addEventListener('click', loadWatch);
+  document.getElementById('refreshApi').addEventListener('click', function () { if (!apiEnabled) { setApiStatus('API niedostepne (uruchom przez panel.py).', 'warn'); return; } refreshStatusApi(); });
+  document.getElementById('fetchModelsApi').addEventListener('click', function () { if (!apiEnabled) { setApiStatus('API niedostepne (uruchom przez panel.py).', 'warn'); return; } fetchModelsApi(); });
+  document.getElementById('runWatchApi').addEventListener('click', runWatchdogApi);
+  var probeBtn = document.getElementById('probeModelsApi'); if (probeBtn) { probeBtn.addEventListener('click', probeModelsApi); }
+  var saveWlBtn = document.getElementById('saveWhitelistApi'); if (saveWlBtn) { saveWlBtn.addEventListener('click', saveWhitelistApi); }
+  document.getElementById('setModelApi').addEventListener('click', setModelApi);
+  var addFbBtn = document.getElementById('addFallbackApi'); if (addFbBtn) { addFbBtn.addEventListener('click', addFallbackApi); }
+  document.getElementById('applyFallbackApi').addEventListener('click', applyFallbackApi);
+  var probeWlBtn = document.getElementById('probeSelectWhitelistApi'); if (probeWlBtn) { probeWlBtn.addEventListener('click', selectProbeWhitelist); }
+  var ctxModelEl = document.getElementById('ctxModel'); if (ctxModelEl) { ctxModelEl.addEventListener('change', syncCtxForm); }
+  var saveCtxBtn = document.getElementById('saveCtxProfile'); if (saveCtxBtn) { saveCtxBtn.addEventListener('click', saveCtxProfile); }
+  var resetCtxBtn = document.getElementById('resetCtxProfile'); if (resetCtxBtn) { resetCtxBtn.addEventListener('click', resetCtxProfile); }
+  var poolAddBtn = document.getElementById('poolAddApi'); if (poolAddBtn) { poolAddBtn.addEventListener('click', addPoolApi); }
+  var rotBtn = document.getElementById('rotAdviseApi'); if (rotBtn) { rotBtn.addEventListener('click', adviseRotationApi); }
+
+  buildRows();
+  refreshSelects();
+  initApiRoleSelect();
+  updateApiModeUi();
+  if (apiEnabled) {
+    refreshStatusApi();
+    loadContextProfiles();
+    loadPoolApi();
+    loadCostApi();
+    loadStateApi();
+  }
+}());
+</script>
+<script>
+(function () {
+  'use strict';
+  var auth = window.__PANEL_TOKEN__ || '';
+  var api = !!window.__PANEL_API__ && !!auth;
+  var timer = null;
+  var active = 'vision';
+
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function chip(text, cls) { return '<span class="chip ' + (cls || 'neutral') + '">' + esc(text) + '</span>'; }
+  function setHtml(id, html) { var n = document.getElementById(id); if (n) { n.innerHTML = html; } }
+  function levelClass(level) { return level === 'high' ? 'ok' : (level === 'low' ? 'err' : 'warn'); }
+  function pct(done, total) { return total ? Math.round(done * 100 / total) : 0; }
+  function list(items, render, empty) {
+    if (!items || !items.length) { return '<p class="muted">' + esc(empty || 'brak') + '</p>'; }
+    return '<ul class="vision-list">' + items.map(render).join('') + '</ul>';
+  }
+
+  function renderBrief(b) {
+    if (!b || !b.exists) {
+      return '<p class="warn">Brak <code>ops/intent/APPLICATION_BRIEF.md</code>. Użyj skilla <code>shape-intent</code> w sesji głównej.</p>';
+    }
+    var h = '<div>' + chip('brief: ' + b.status, b.status === 'approved' ? 'ok' : 'warn') + ' ' + chip('wersja: ' + (b.version || '?'), 'neutral') + '</div>';
+    h += '<div class="kv"><div>Must-have</div><div>' + (b.must_have || []).length + '</div>';
+    h += '<div>Punkty X</div><div>' + (b.extension_points || []).length + '</div>';
+    h += '<div>Non-goals</div><div>' + ((b.non_goals || []).length ? esc(b.non_goals.join('; ')) : 'brak') + '</div></div>';
+    h += list(b.must_have, function (m) { return '<li><b>' + esc(m.id) + '</b> ' + esc(m.text) + '</li>'; }, 'brak must-have');
+    return h;
+  }
+
+  function renderConfidence(c, it) {
+    c = c || { level: 'low', reasons: [] };
+    it = it || {};
+    var h = chip('pewność: ' + c.level, levelClass(c.level)) + list(c.reasons, function (r) { return '<li>' + esc(r) + '</li>'; }, 'brak powodów');
+    h += '<div>Interpretacja AI: ' + chip(it.exists ? ((it.status || '') + ' ' + (it.id || '')) : 'brak', it.exists ? (it.status === 'approved' ? 'ok' : 'warn') : 'neutral') + (it.model_used ? ' <span class="muted">model: ' + esc(it.model_used) + '</span>' : '') + '</div>';
+    if (it.exists && it.summary) {
+      h += '<details><summary>Moje rozumienie (AI)</summary><pre class="box small">' + esc(it.summary) + '</pre></details>';
+    }
+    return h;
+  }
+
+  function renderClauses(d) {
+    var clauses = ((d.intent && d.intent.clauses) || []).concat((d.intent && d.intent.must_have) || []);
+    var interp = (d.interpretation && d.interpretation.clauses) || {};
+    if (!clauses.length) { return '<p class="muted">Brak klauzul INTENT i must-have w briefie.</p>'; }
+    var h = '<table><thead><tr><th>ID</th><th>Twoje słowa</th><th>Status</th><th>Taski</th><th>Interpretacja AI</th></tr></thead><tbody>';
+    clauses.forEach(function (c) {
+      var cls = c.status === 'covered' ? 'ok' : (c.status === 'in-progress' ? 'warn' : 'neutral');
+      var ai = interp[c.id] ? esc(interp[c.id]) : '<span class="muted">brak zapisanej interpretacji (shape-intent)</span>';
+      h += '<tr><td class="mono">' + esc(c.id) + '</td><td>' + esc(c.text) + '</td><td>' + chip(c.status, cls) + '</td><td class="mono">' + esc((c.tasks || []).join(', ') || '—') + '</td><td>' + ai + '</td></tr>';
+    });
+    return h + '</tbody></table>';
+  }
+
+  function renderProgress(p) {
+    p = p || {};
+    var h = '<div>' + chip('taski: ' + (p.tasks_total || 0), 'neutral') + ' ';
+    Object.keys(p.status_counts || {}).forEach(function (k) {
+      h += chip(k + ': ' + p.status_counts[k], k === 'done' ? 'ok' : (k === 'blocked' ? 'err' : 'warn')) + ' ';
+    });
+    h += '</div>';
+    Object.keys(p.by_milestone || {}).forEach(function (m) {
+      var v = p.by_milestone[m];
+      var pc = pct(v.done, v.total);
+      h += '<div><b>' + esc(m) + '</b> ' + v.done + '/' + v.total + ' (' + pc + '%)</div><div class="bar"><span style="width:' + pc + '%"></span></div>';
+    });
+    return h;
+  }
+
+  function renderAssumptions(items) {
+    return list(items, function (a) {
+      var cls = a.status === 'verified' ? 'ok' : (a.status === 'invalidated' ? 'err' : 'warn');
+      return '<li>' + chip(a.id + ' ' + a.status, cls) + ' ' + esc(a.text) + ' <span class="muted">wpływ: ' + esc(a.impact) + (a.test ? ' · test: ' + esc(a.test) : '') + '</span></li>';
+    }, 'brak założeń');
+  }
+
+  function renderRisks(d) {
+    var h = '<h4>Konflikty (' + (d.conflicts || []).length + ')</h4>';
+    h += list(d.conflicts, function (c) { return '<li>' + chip(c.kind, 'err') + ' ' + esc(c.detail) + '</li>'; }, 'brak');
+    h += '<h4>Ryzyka (' + (d.risks || []).length + ')</h4>';
+    h += list(d.risks, function (r) { return '<li>' + chip(r.kind, 'warn') + ' ' + esc(r.detail) + '</li>'; }, 'brak');
+    return h;
+  }
+
+  function renderQuestions(items) {
+    return list(items, function (q) {
+      return '<li><b class="mono">' + esc(q.id) + '</b> ' + esc(q.question) + ' ' + chip(q.status, q.status === 'open' ? 'warn' : 'ok') + '</li>';
+    }, 'brak otwartych pytań');
+  }
+
+  function renderModels(m) {
+    m = m || { roles: [], activity: { counts: {} } };
+    var h = '<table><thead><tr><th>Rola</th><th>Model</th><th>Fallbacki</th><th>Profil kontekstu</th></tr></thead><tbody>';
+    (m.roles || []).forEach(function (r) {
+      var p = r.context_profile;
+      var defs = (contextProfiles && contextProfiles.defaults) || {};
+      var prof = p ? ('soft ' + p.soft_percent + '% / hard ' + p.hard_percent + '%')
+                   : ('domyślny (' + (defs.soft_percent || 50) + '/' + (defs.hard_percent || 70) + ')');
+      h += '<tr><td class="mono">' + esc(r.role) + '</td><td class="mono">' + esc(r.model || '<brak>') + '</td><td class="mono">' + esc((r.fallbacks || []).join(', ') || '—') + '</td><td>' + esc(prof) + '</td></tr>';
+    });
+    h += '</tbody></table>';
+    var c = (m.activity && m.activity.counts) || {};
+    h += '<div>' + chip('activity: ' + Object.keys(c).map(function (k) { return k + '=' + c[k]; }).join(' '), 'neutral') + '</div>';
+    h += '<div class="muted">Koszt dziś: ' + esc(m.cost_today == null ? 'unknown' : m.cost_today) + ' · ' + esc(m.cost_note || '') + '</div>';
+    return h;
+  }
+
+  function render(d) {
+    setHtml('visionBrief', renderBrief(d.brief));
+    setHtml('visionConfidence', renderConfidence(d.confidence, d.interpretation));
+    setHtml('visionClauses', renderClauses(d));
+    setHtml('visionProgress', renderProgress(d.progress));
+    setHtml('visionAssumptions', renderAssumptions(d.assumptions));
+    setHtml('visionRisks', renderRisks(d));
+    setHtml('visionQuestions', renderQuestions(d.questions));
+    setHtml('visionModels', renderModels(d.models));
+    var s = document.getElementById('visionStatus');
+    if (s) {
+      s.className = 'small ok';
+      s.textContent = 'Dane z plików · odświeżono ' + (d.generated_at || '') + ' · koszt $0';
+    }
+  }
+
+  function load() {
+    var s = document.getElementById('visionStatus');
+    if (!api) {
+      if (s) { s.className = 'small warn'; s.textContent = 'Wizja wymaga uruchomionego tools/panel.py (tryb API).'; }
+      return;
+    }
+    fetch('/api/vision', { headers: { 'X-Panel-Token': auth } })
+      .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
+      .then(render)
+      .catch(function (e) {
+        if (s) { s.className = 'small err'; s.textContent = 'Błąd odczytu Wizji: ' + e.message; }
+      });
+  }
+
+  function start() {
+    if (timer || !api) { load(); return; }
+    load();
+    timer = setInterval(load, 15000);
+  }
+  function stop() { if (timer) { clearInterval(timer); timer = null; } }
+
+  function setView(view) {
+    active = view;
+    var vision = document.getElementById('view-vision');
+    var config = document.getElementById('view-config');
+    if (vision) { vision.hidden = view !== 'vision'; }
+    if (config) { config.hidden = view !== 'config'; }
+    Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+      b.classList.toggle('active', b.getAttribute('data-view') === view);
+    });
+    if (view === 'vision') { start(); } else { stop(); }
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () { setView(b.getAttribute('data-view')); });
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { stop(); } else if (active === 'vision') { start(); }
+  });
+  setView('vision');
+}());
+</script>
+<script>
+(function() {
+  try { if (window.__PANEL_API__) return; } catch(e) {}
+  var ports = [8765, 8766, 8767, 8768, 8769, 8770, 8771, 8772, 8773, 8774, 8775];
+  for (var p = 8000; p <= 8020; p++) if (ports.indexOf(p) < 0) ports.push(p);
+  var found = false;
+  var idx = 0;
+  function tryNext() {
+    if (found || idx >= ports.length) return;
+    var port = ports[idx++];
+    var script = document.createElement('script');
+    var timer = setTimeout(function() { if (!found) { try { document.head.removeChild(script); } catch(e){} tryNext(); } }, 2000);
+    script.onload = function() { clearTimeout(timer); if (!found) { found = true; window.location.href = 'http://127.0.0.1:' + port + '/'; } };
+    script.onerror = function() { clearTimeout(timer); tryNext(); };
+    script.src = 'http://127.0.0.1:' + port + '/api/ping?cb=' + Date.now();
+    document.head.appendChild(script);
+  }
+  setTimeout(tryNext, 300);
+})();
+</script>
+</body>
+</html>

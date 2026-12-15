@@ -1,0 +1,34 @@
+#!/bin/sh
+# commit-msg: docs/**, README, CHANGELOG tylko typ docs/chore(docs);
+# INTENT/PLAN tylko z trailerem Intent-Change / Plan-Change. (Nie da sie tego sprawdzic w pre-commit.)
+set -euo pipefail
+MSG_FILE="$1"
+ROOT="$(git rev-parse --show-toplevel)"; cd "$ROOT"
+VIOLATIONS_LOG="work/state/violations.log"; mkdir -p work/state; touch "$VIOLATIONS_LOG"
+note_violation() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) main $1 $2" >> "$VIOLATIONS_LOG"; }
+
+MSG=$(cat "$MSG_FILE" 2>/dev/null || echo "")
+SUBJ=$(printf '%s\n' "$MSG" | head -n 1)
+STAGED=$(git diff --cached --name-only --diff-filter=ACM || true)
+
+MERGE=0
+git rev-parse -q --verify MERGE_HEAD >/dev/null 2>&1 && MERGE=1
+# Pierwszy commit w świeżym projekcie zawiera cały szablon (docs/INTENT/PLAN) - nie ma czego chronić.
+# Merge commity też nie: treść przyszła z gałęzi, która przeszła swoje bramki.
+if [ "$MERGE" -eq 0 ] && git rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    if printf '%s\n' "$STAGED" | grep -qE '^(docs/|README\.md|CHANGELOG\.md)'; then
+        if ! printf '%s' "$SUBJ" | grep -qE '^(docs|chore\(docs\))'; then
+            echo "BLAD: zmiana docs/README/CHANGELOG wymaga commita typu docs lub chore(docs)." >&2
+            note_violation docs_commit_type "$SUBJ"; exit 1
+        fi
+    fi
+
+    if printf '%s\n' "$STAGED" | grep -qx 'ops/INTENT.md'; then
+        printf '%s' "$MSG" | grep -q 'Intent-Change: ' || { echo "BLAD: ops/INTENT.md wymaga trailera Intent-Change: T-..." >&2; note_violation intent_change_missing ops/INTENT.md; exit 1; }
+    fi
+    if printf '%s\n' "$STAGED" | grep -qx 'ops/PLAN.md'; then
+        printf '%s' "$MSG" | grep -q 'Plan-Change: ' || { echo "BLAD: ops/PLAN.md wymaga trailera Plan-Change: T-..." >&2; note_violation plan_change_missing ops/PLAN.md; exit 1; }
+    fi
+fi
+
+exit 0

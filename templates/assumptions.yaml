@@ -1,0 +1,11 @@
+# assumptions.yaml - jawne zalozenia projektu (nie ukrywac w kodzie)
+# status: unverified | verified | invalidated
+# impact: low | medium | high
+- id: A-001
+  text: "<zalozenie>"
+  source: "<wywiad / plik / decyzja>"
+  status: unverified
+  impact: medium
+  test: "<jak sprawdzic>"
+  owner: main
+  updated: 2026-12-09
