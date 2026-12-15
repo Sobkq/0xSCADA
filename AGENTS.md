@@ -24,6 +24,7 @@
 
 ## Właściciele
 - user: `ops/ROADMAP.yaml`, `ops/DIRECTIVES.md`, `ops/user-messages.md`, polityka modeli (`ops/models-policy.yaml`, `ops/models-watch-whitelist.yaml`), `library/**`, runtime `work/costs/**`.
+- user-owned zmienia tylko user albo agent przez propozycję: `tools/proposal` (create → zgoda `T-...` → apply). Bez zgody = odmowa.
 - main: `ops/INTENT.md`, `ops/PLAN.md`, `work/tasks/**`, decyzje, push, merge, rotacja.
 - worker: `src/**`, `tests/**` w scope; reviewer: `work/reviews/**`; scribe: `docs/**`; critic: nic (read-only).
 - Konfiguracja (`.opencode/**`, `AGENTS.md`, `opencode.jsonc`, `templates/**`, `tools/**`): user albo zadanie STAB/`Config-Change`.
