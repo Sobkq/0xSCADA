@@ -2,7 +2,7 @@
 id: "0002"
 slug: bounty-helper
 stream: "0002"
-status: ready
+status: done
 milestone: M1
 intent_refs: [I-001]
 type: code
