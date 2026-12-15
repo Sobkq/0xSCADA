@@ -85,6 +85,16 @@ describe("extractRepoPaths", () => {
       "server/services/nats/index.ts",
     ]);
   });
+
+  it("knows top-level directories beyond server and non-TS extensions", () => {
+    expect(
+      extractRepoPaths("`tools/lint.py`, `docker/validator/hardhat.config.ts`, `ops/INTENT.md`"),
+    ).toEqual([
+      "docker/validator/hardhat.config.ts",
+      "ops/INTENT.md",
+      "tools/lint.py",
+    ]);
+  });
 });
 
 describe("staleReferences", () => {
@@ -101,7 +111,6 @@ describe("staleReferences", () => {
 describe("buildClaimComment", () => {
   it("contains every field the claim format requires and no token", () => {
     const comment = buildClaimComment({
-      issueNumber: 738,
       agent: "stock-agent",
       model: "opencode-go/subq-savant-1.4-free",
       capabilities: ["code-generation", "testing"],
@@ -122,7 +131,6 @@ describe("buildClaimComment", () => {
 
   it("uses an explicit placeholder when the approach is empty", () => {
     const comment = buildClaimComment({
-      issueNumber: 1,
       agent: "a",
       model: "m",
       capabilities: [],

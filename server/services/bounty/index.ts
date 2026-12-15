@@ -30,7 +30,7 @@ const SECTION_RE = /^##\s+(.+?)\s*$/;
 const CHECKBOX_RE = /^[-*]\s*\[[ xX]\]\s*/;
 const FENCE_RE = /```[a-zA-Z]*\r?\n([\s\S]*?)```/g;
 const PATH_RE =
-  /(?:^|[\s`'"(])((?:server|client|shared|cli|scripts|test|contracts|docs|gateway|kernel|workspace)\/[A-Za-z0-9_./-]+|[A-Za-z0-9_.-]+\.(?:ts|tsx|json|md|sql|ya?ml|sol|toml))/g;
+  /(?:^|[\s`'"(])((?:server|client|shared|cli|scripts|test|contracts|docs|gateway|kernel|workspace|tools|docker|library|ops|monitoring|migrations|examples|bench|helm|k8s)\/[A-Za-z0-9_./-]+|[A-Za-z0-9_.-]+\.(?:ts|tsx|json|md|sql|ya?ml|sol|toml|py|sh|html|mjs|cjs|css|prisma))/g;
 
 /** Split a Markdown body into `## section` blocks keyed by lowercase heading. */
 export function splitSections(body: string): Map<string, string> {
@@ -102,7 +102,6 @@ export function staleReferences(body: string, exists: (path: string) => boolean)
 }
 
 export interface ClaimInput {
-  issueNumber: number;
   agent: string;
   model: string;
   capabilities: string[];

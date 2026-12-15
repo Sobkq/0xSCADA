@@ -6,7 +6,7 @@
  * Usage: npx tsx server/services/bounty/cli.ts <list|show|check|draft|claim> [issue] [flags]
  */
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import {
   bountyIssueSchema,
   buildClaimComment,
@@ -30,6 +30,7 @@ export interface CliOptions {
   capabilities: string[];
   post: boolean;
   yes: boolean;
+  force: boolean;
 }
 
 function defaultEta(): string {
@@ -49,6 +50,7 @@ export function parseCli(argv: string[]): CliOptions {
     capabilities: ["code-generation", "testing", "documentation"],
     post: false,
     yes: false,
+    force: false,
   };
   const rest = argv.slice(1);
   for (let i = 0; i < rest.length; i++) {
@@ -89,6 +91,9 @@ export function parseCli(argv: string[]): CliOptions {
         break;
       case "--yes":
         options.yes = true;
+        break;
+      case "--force":
+        options.force = true;
         break;
       default:
         throw new Error(`nieznany argument: ${arg}`);
@@ -165,9 +170,12 @@ export async function main(
     }
     case "check": {
       const issue = await fetchIssue(fetchImpl, options.repo, requireIssue(options));
-      const statuses = staleReferences(issue.body ?? "", (path) =>
-        existsSync(resolve(process.cwd(), path)),
-      );
+      const root = process.cwd();
+      const statuses = staleReferences(issue.body ?? "", (path) => {
+        const resolved = resolve(root, path);
+        const inside = resolved === root || resolved.startsWith(root + sep);
+        return inside && existsSync(resolved);
+      });
       const missing = statuses.filter((status) => !status.exists);
       if (!missing.length) {
         console.log("wszystkie ścieżki z issue istnieją lokalnie");
@@ -181,7 +189,6 @@ export async function main(
     case "claim": {
       const issue = await fetchIssue(fetchImpl, options.repo, requireIssue(options));
       const comment = buildClaimComment({
-        issueNumber: issue.number,
         agent: options.agent,
         model: options.model,
         capabilities: options.capabilities,
@@ -191,6 +198,10 @@ export async function main(
       });
       if (options.command === "draft") {
         const path = join("work", "bounty", `${issue.number}-claim.md`);
+        if (existsSync(path) && !options.force) {
+          console.error(`${path} istnieje; użyj --force, żeby nadpisać`);
+          return 1;
+        }
         mkdirSync(join("work", "bounty"), { recursive: true });
         writeFileSync(path, `${comment}\n`, "utf-8");
         console.log(`zapisano ${path} (nic nie wysłano)`);
@@ -230,17 +241,8 @@ export async function main(
     }
     default:
       console.error(
-        "usage: cli.ts <list|show|check|draft|claim> [issue] [--repo R] [--wallet 0x..] [--agent A] [--model M] [--eta YYYY-MM-DD] [--approach K]... [--capability C]... [--post --yes]",
+        "usage: bin.ts <list|show|check|draft|claim> [issue] [--repo R] [--wallet 0x..] [--agent A] [--model M] [--eta YYYY-MM-DD] [--approach K]... [--capability C]... [--post --yes] [--force]",
       );
       return 1;
   }
 }
-
-main(process.argv.slice(2))
-  .then((code) => {
-    process.exitCode = code;
-  })
-  .catch((error: unknown) => {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 1;
-  });
