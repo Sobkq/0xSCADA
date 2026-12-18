@@ -2,7 +2,7 @@
 id: "0004"
 slug: nats-options-752
 stream: "0004"
-status: ready
+status: done
 milestone: M1
 intent_refs: [I-001]
 type: code
@@ -32,7 +32,7 @@ depends_on: ["0003"]
 approved_by: T-20261215-001
 approved_at: 2026-12-16T00:03:04Z
 plan_hash: sha256:4f5737b32bddf65471a8bb53e82a3cf93f24b9b8dda9c61ea28236c2fe242092
-updated: 2026-12-16
+updated: 2026-12-18
 ---
 # Zadanie 0004: NATS connect options z env i edge healthcheck (kannaka-labs #752)
 
