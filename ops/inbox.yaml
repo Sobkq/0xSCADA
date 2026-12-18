@@ -1,1 +1,11 @@
-questions: []
+questions:
+  - id: Q-001
+    from: main
+    task: next-task
+    question: "Wszystkie gotowe zadania z work/tasks (0005-0012) mają już otwarte PR-y #104-111 i gałęzie robocze w innych worktree (wt-tasks, wt-next, wt-0011, wt-0012) - wzięcie któregokolwiek dublowałoby cudzą pracę. Nie ma świeżego ready do wzięcia. Co robię następne?"
+    options:
+      - "Czekaj na merge PR-ów #104-111 (rekomendowane) - bez nowej pracy w tej instancji"
+      - "Weź 0005-logerror-arg-order (tier fast) i zrób ją od nowa mimo otwartego PR #104"
+      - "Przejdź do PLANOWANIA i przygotuj nowe zadanie (M2/rozszerzenie ROADMAPy)"
+    asked: 2026-12-18
+    status: open
