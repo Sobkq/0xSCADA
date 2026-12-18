@@ -6,6 +6,7 @@ import {
   type ScadaEventWire,
 } from "../../../shared/wire-schema/scada-event";
 import { anchorsToNode } from "../../bridge/anchor-backend";
+import { natsConnectOptions, sanitizeNatsUrl } from "./options";
 
 const sc = StringCodec();
 
@@ -20,16 +21,19 @@ class NatsPublisher {
   }
 
   async connect() {
+    const options = natsConnectOptions();
+    this.url = options.servers;
     if (!this.url) {
       log("NATS disabled: NATS_URL not set", "nats");
       return;
     }
     try {
-      this.nc = await connect({ servers: this.url });
-      log(`✅ NATS connected to ${this.url}`, "nats");
+      this.nc = await connect(options);
+      const suffix = options.user ? ` as ${options.user}` : "";
+      log(`✅ NATS connected to ${sanitizeNatsUrl(this.url)}${suffix}`, "nats");
     } catch (err) {
       this.nc = null;
-      logError(err, `❌ NATS connection failed (${this.url})`);
+      logError(err, `❌ NATS connection failed (${sanitizeNatsUrl(this.url)})`);
     }
   }
 
